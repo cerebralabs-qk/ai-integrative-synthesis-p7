@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CEREBRA-CogAssess · Sprint S3 · Stroop + Dual-Task</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #0a0d12;
+    --surface: #111620;
+    --panel: #161c28;
+    --border: #1e2a3a;
+    --teal: #00c2a8;
+    --violet: #6c63ff;
+    --warn: #ff6b6b;
+    --gold: #f0a500;
+    --text: #d4e0ee;
+    --muted: #5a7a99;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: 'Syne', sans-serif; min-height: 100vh;
+    display: flex; flex-direction: column;
+  }
+
+  body::before {
+    content:''; position:fixed; inset:0;
+    background-image:
+      linear-gradient(rgba(0,194,168,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,194,168,0.025) 1px, transparent 1px);
+    background-size:40px 40px; pointer-events:none; z-index:0;
+  }
+
+  header {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 28px; border-bottom:1px solid var(--border);
+    background:rgba(10,13,18,0.95); backdrop-filter:blur(10px);
+    position:sticky; top:0; z-index:100;
+  }
+  .logo { display:flex; align-items:center; gap:10px; }
+  .logo-hex {
+    width:32px; height:32px; background:var(--teal);
+    clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);
+  }
+  .logo-text { font-size:14px; font-weight:800; letter-spacing:0.08em; }
+  .logo-sub { font-family:'DM Mono',monospace; font-size:9px; color:var(--muted); letter-spacing:0.15em; }
+  .sprint-badge {
+    font-family:'DM Mono',monospace; font-size:11px;
+    padding:4px 12px; border:1px solid var(--gold);
+    color:var(--gold); border-radius:2px; letter-spacing:0.1em;
+  }
+
+  main {
+    display:grid; grid-template-columns:300px 1fr 280px;
+    flex:1; position:relative; z-index:1;
+  }
+
+  .panel {
+    background:var(--panel); border-right:1px solid var(--border);
+    padding:20px; overflow-y:auto; height:calc(100vh - 57px);
+  }
+  .panel:last-child { border-right:none; border-left:1px solid var(--border); }
+
+  .panel-title {
+    font-family:'DM Mono',monospace; font-size:9px;
+    letter-spacing:0.2em; color:var(--muted); text-transform:uppercase;
+    margin-bottom:16px; padding-bottom:10px; border-bottom:1px solid var(--border);
+  }
+
+  .param-block {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:4px; padding:14px; margin-bottom:10px;
+  }
+  .param-label { font-family:'DM Mono',monospace; font-size:9px; color:var(--muted); letter-spacing:0.15em; margin-bottom:6px; }
+  .param-value { font-family:'DM Mono',monospace; font-size:26px; font-weight:500; color:var(--teal); line-height:1; }
+  .param-desc { font-size:10px; color:var(--muted); margin-top:5px; line-height:1.5; }
+  .spark-wrap { margin-top:8px; height:36px; }
+  .spark-wrap canvas { width:100%; height:100%; }
+
+  .gauge-bar { height:6px; background:var(--border); border-radius:3px; margin:8px 0; overflow:hidden; }
+  .gauge-fill { height:100%; border-radius:3px; transition:width 0.8s cubic-bezier(0.4,0,0.2,1),background 0.8s; }
+
+  .log-entry {
+    font-family:'DM Mono',monospace; font-size:10px;
+    padding:7px 0; border-bottom:1px solid var(--border);
+    display:grid; grid-template-columns:auto 1fr auto; gap:8px;
+    animation:slide-in 0.3s ease;
+  }
+  @keyframes slide-in { from{opacity:0;transform:translateX(-8px)} to{opacity:1;transform:translateX(0)} }
+  .log-t { color:var(--muted); }
+  .log-ok { color:var(--teal); }
+  .log-err { color:var(--warn); }
+
+  /* GAME AREA */
+  .game-area {
+    background:var(--bg); display:flex; flex-direction:column;
+    align-items:center; padding:24px; position:relative;
+    height:calc(100vh - 57px); overflow:hidden;
+  }
+
+  /* TASK TABS */
+  .task-tabs {
+    display:flex; gap:6px; width:100%; max-width:680px; margin-bottom:16px;
+  }
+  .task-tab {
+    flex:1; padding:8px; background:var(--surface); border:1px solid var(--border);
+    border-radius:4px; color:var(--muted); font-family:'DM Mono',monospace;
+    font-size:10px; letter-spacing:0.1em; cursor:pointer; text-align:center;
+    transition:all 0.2s; text-transform:uppercase;
+  }
+  .task-tab.active { border-color:var(--gold); color:var(--gold); background:rgba(240,165,0,0.08); }
+
+  .game-top {
+    width:100%; max-width:680px; display:flex; align-items:center;
+    justify-content:space-between; margin-bottom:12px;
+  }
+  .task-title { font-size:13px; font-weight:700; letter-spacing:0.08em; }
+  .diff-badge {
+    font-family:'DM Mono',monospace; font-size:9px;
+    padding:3px 10px; border-radius:2px; border:1px solid; letter-spacing:0.1em;
+  }
+  .diff-easy { color:var(--teal); border-color:var(--teal); }
+  .diff-medium { color:var(--gold); border-color:var(--gold); }
+  .diff-hard { color:var(--warn); border-color:var(--warn); }
+
+  .timer-wrap {
+    width:100%; max-width:680px; height:3px;
+    background:var(--border); border-radius:2px; margin-bottom:16px; overflow:hidden;
+  }
+  .timer-bar { height:100%; border-radius:2px; transition:width 0.1s linear,background 0.5s; }
+
+  /* ── STROOP ── */
+  .stroop-area {
+    width:100%; max-width:680px; display:flex; flex-direction:column;
+    align-items:center; gap:28px; flex:1; justify-content:center;
+  }
+  .stroop-instruction {
+    font-family:'DM Mono',monospace; font-size:11px; color:var(--muted);
+    letter-spacing:0.15em; text-align:center;
+  }
+  .stroop-word {
+    font-size:80px; font-weight:800; letter-spacing:-0.02em;
+    transition:opacity 0.15s; text-align:center; line-height:1;
+  }
+  .stroop-condition {
+    font-family:'DM Mono',monospace; font-size:9px; color:var(--muted);
+    letter-spacing:0.2em; text-align:center;
+  }
+  .stroop-btns {
+    display:grid; grid-template-columns:repeat(4,1fr); gap:10px; width:100%;
+  }
+  .stroop-btn {
+    padding:18px 8px; border:1px solid var(--border); background:var(--surface);
+    color:var(--text); font-family:'Syne',sans-serif; font-size:13px; font-weight:600;
+    border-radius:4px; cursor:pointer; letter-spacing:0.05em; transition:all 0.15s;
+  }
+  .stroop-btn:hover { transform:translateY(-2px); }
+  .stroop-btn.flash-ok { background:rgba(0,194,168,0.2); border-color:var(--teal); }
+  .stroop-btn.flash-err { background:rgba(255,107,107,0.2); border-color:var(--warn); }
+
+  /* ── DUAL TASK ── */
+  .dual-area {
+    width:100%; max-width:680px; display:flex; flex-direction:column;
+    align-items:center; gap:20px; flex:1; justify-content:center;
+  }
+  .dual-instruction {
+    font-family:'DM Mono',monospace; font-size:10px; color:var(--muted);
+    letter-spacing:0.12em; text-align:center; line-height:1.8;
+  }
+  .dual-grid {
+    display:grid; grid-template-columns:1fr 1fr; gap:16px; width:100%;
+  }
+  .dual-panel {
+    background:var(--surface); border:1px solid var(--border); border-radius:6px;
+    padding:20px; display:flex; flex-direction:column; align-items:center; gap:14px;
+  }
+  .dual-panel-title {
+    font-family:'DM Mono',monospace; font-size:9px; color:var(--muted);
+    letter-spacing:0.15em; text-transform:uppercase;
+  }
+  /* Digit display */
+  .dual-digit {
+    font-family:'DM Mono',monospace; font-size:48px; font-weight:500;
+    color:var(--teal); line-height:1;
+  }
+  .dual-digit-btns {
+    display:grid; grid-template-columns:repeat(3,1fr); gap:6px; width:100%;
+  }
+  .dual-digit-btn {
+    padding:10px 4px; background:var(--panel); border:1px solid var(--border);
+    border-radius:4px; color:var(--text); font-family:'DM Mono',monospace;
+    font-size:16px; cursor:pointer; transition:all 0.15s; text-align:center;
+  }
+  .dual-digit-btn:hover { border-color:var(--teal); color:var(--teal); }
+  /* Color panel */
+  .dual-shape {
+    width:80px; height:80px; border-radius:50%;
+    transition:background 0.3s; border:2px solid var(--border);
+  }
+  .dual-color-btns {
+    display:grid; grid-template-columns:1fr 1fr; gap:6px; width:100%;
+  }
+  .dual-color-btn {
+    padding:10px 4px; background:var(--panel); border:1px solid var(--border);
+    border-radius:4px; font-family:'DM Mono',monospace; font-size:11px;
+    cursor:pointer; transition:all 0.15s; text-align:center; font-weight:600;
+  }
+  .dual-score-row {
+    display:flex; justify-content:space-between; width:100%;
+    font-family:'DM Mono',monospace; font-size:10px; color:var(--muted);
+    padding-top:10px; border-top:1px solid var(--border);
+  }
+
+  /* OVERLAY */
+  .overlay {
+    position:absolute; inset:0; background:rgba(10,13,18,0.96);
+    display:flex; flex-direction:column; align-items:center;
+    justify-content:center; gap:16px; padding:40px; z-index:50;
+  }
+  .overlay-title { font-size:24px; font-weight:800; text-align:center; }
+  .overlay-body { font-size:13px; color:var(--muted); line-height:1.8; max-width:480px; text-align:center; }
+
+  .task-cards { display:grid; grid-template-columns:1fr 1fr; gap:12px; max-width:480px; width:100%; }
+  .task-card {
+    background:var(--surface); border:1px solid var(--border); border-radius:6px;
+    padding:16px; cursor:pointer; transition:all 0.2s;
+  }
+  .task-card:hover { border-color:var(--gold); }
+  .task-card-title { font-size:13px; font-weight:700; margin-bottom:6px; }
+  .task-card-desc { font-size:11px; color:var(--muted); line-height:1.6; }
+  .task-card-domain { font-family:'DM Mono',monospace; font-size:9px; color:var(--gold); margin-top:8px; letter-spacing:0.1em; }
+
+  .btn {
+    padding:10px 24px; border-radius:4px; font-family:'Syne',sans-serif;
+    font-size:12px; font-weight:700; letter-spacing:0.08em; cursor:pointer; transition:all 0.15s;
+  }
+  .btn-primary { background:var(--teal); color:#000; border:none; }
+  .btn-primary:hover { opacity:0.85; transform:translateY(-1px); }
+  .btn-secondary { background:transparent; border:1px solid var(--border); color:var(--muted); }
+  .btn-secondary:hover { border-color:var(--muted); color:var(--text); }
+
+  .controls { width:100%; max-width:680px; display:flex; gap:8px; margin-top:14px; }
+
+  .flash {
+    position:absolute; top:40%; left:50%;
+    transform:translate(-50%,-50%); font-size:56px; font-weight:800;
+    pointer-events:none; animation:flash-out 0.7s ease forwards; z-index:60;
+  }
+  @keyframes flash-out {
+    0%{opacity:1;transform:translate(-50%,-60%) scale(1.2)}
+    100%{opacity:0;transform:translate(-50%,-90%) scale(0.8)}
+  }
+
+  /* RIGHT PANEL */
+  .stats-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:14px; }
+  .stat-cell {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:4px; padding:10px; text-align:center;
+  }
+  .stat-val { font-family:'DM Mono',monospace; font-size:20px; color:var(--teal); }
+  .stat-lbl { font-family:'DM Mono',monospace; font-size:8px; color:var(--muted); letter-spacing:0.1em; margin-top:2px; }
+  .domain-row { display:flex; flex-direction:column; gap:3px; margin-bottom:8px; }
+  .domain-name { display:flex; justify-content:space-between; font-size:10px; }
+  .domain-bar-bg { height:5px; background:var(--border); border-radius:3px; overflow:hidden; }
+  .domain-bar-fill { height:100%; border-radius:3px; transition:width 1s cubic-bezier(0.4,0,0.2,1); }
+  .engine-note { font-family:'DM Mono',monospace; font-size:9px; color:var(--muted); line-height:1.9; margin-top:6px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-hex"></div>
+    <div>
+      <div class="logo-text">CEREBRA</div>
+      <div class="logo-sub">CogAssess · Sprint S3 · Stroop + Dual-Task</div>
+    </div>
+  </div>
+  <div class="sprint-badge">SPRINT S3 · ATTENTION · INHIBITION · DIVIDED ATTENTION</div>
+</header>
+
+<main>
+
+  <!-- LEFT PANEL -->
+  <div class="panel">
+    <div class="panel-title">// Bayesian Engine · Live</div>
+
+    <div class="param-block">
+      <div class="param-label">α — LEARNING RATE</div>
+      <div class="param-value" id="alphaVal">1.000</div>
+      <div class="param-desc">Normal α &gt; 1.5. Impaired &lt; 1.0.</div>
+      <div class="spark-wrap"><canvas id="alphaChart"></canvas></div>
+    </div>
+
+    <div class="param-block">
+      <div class="param-label">β — FORGETTING RATE</div>
+      <div class="param-value" id="betaVal">1.000</div>
+      <div class="param-desc">Elevated β &gt; 2.5 = dementia signal.</div>
+      <div class="spark-wrap"><canvas id="betaChart"></canvas></div>
+    </div>
+
+    <div class="param-block">
+      <div class="param-label">θ — DIFFICULTY</div>
+      <div class="param-value" id="thetaVal">0.500</div>
+      <div class="param-desc">Adaptive. Targets 75% success rate.</div>
+    </div>
+
+    <div class="param-block">
+      <div class="param-label">MCI RISK SCORE</div>
+      <div class="gauge-bar"><div class="gauge-fill" id="riskFill" style="width:10%;background:var(--teal)"></div></div>
+      <div style="display:flex;justify-content:space-between;font-family:'DM Mono',monospace;font-size:9px;color:var(--muted)">
+        <span>LOW</span><span id="riskPct">10%</span><span>HIGH</span>
+      </div>
+      <div class="param-desc" id="riskDesc" style="margin-top:6px">Baseline — insufficient data</div>
+    </div>
+
+    <div class="panel-title" style="margin-top:14px">// Task Error Analysis</div>
+    <div class="param-block">
+      <div style="display:flex;justify-content:space-between;font-family:'DM Mono',monospace;font-size:10px;padding:6px 0;border-bottom:1px solid var(--border)">
+        <span>Stroop incongruent errors</span><span id="errStroop" style="color:var(--warn)">0</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-family:'DM Mono',monospace;font-size:10px;padding:6px 0;border-bottom:1px solid var(--border)">
+        <span>Dual-Task digit errors</span><span id="errDualD" style="color:var(--gold)">0</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-family:'DM Mono',monospace;font-size:10px;padding:6px 0">
+        <span>Dual-Task color errors</span><span id="errDualC" style="color:var(--violet)">0</span>
+      </div>
+      <div class="param-desc" style="margin-top:8px">
+        Stroop incongruent errors: β × 1.4 (inhibition failure).<br>
+        Dual-Task errors: β × 1.6 (divided attention failure — strongest dementia signal at this sprint).
+      </div>
+    </div>
+
+    <div class="panel-title" style="margin-top:14px">// Response Log</div>
+    <div id="logEntries"></div>
+  </div>
+
+  <!-- CENTER GAME -->
+  <div class="game-area" id="gameArea">
+
+    <!-- SELECTION OVERLAY -->
+    <div class="overlay" id="overlay">
+      <div class="overlay-title">Sprint S3</div>
+      <div class="overlay-body">Two new cognitive tasks. Each measures a different dimension of attention. The Bayesian engine tracks both simultaneously.</div>
+      <div class="task-cards">
+        <div class="task-card" onclick="selectTask('stroop')">
+          <div class="task-card-title">Stroop Color-Word</div>
+          <div class="task-card-desc">A word is shown in a color. Name the <strong>color of the ink</strong> — not the word itself.</div>
+          <div class="task-card-domain">ATTENTION · INHIBITION</div>
+        </div>
+        <div class="task-card" onclick="selectTask('dual')">
+          <div class="task-card-title">Dual-Task</div>
+          <div class="task-card-desc">Two simultaneous tasks: identify a digit AND identify a color. Both at the same time.</div>
+          <div class="task-card-domain">DIVIDED ATTENTION · EXECUTIVE</div>
+        </div>
+      </div>
+      <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);text-align:center;letter-spacing:0.1em">
+        OR — run both tasks alternating automatically
+      </div>
+      <button class="btn btn-primary" onclick="selectTask('both')">RUN BOTH TASKS</button>
+    </div>
+
+    <!-- TASK TABS (shown after selection) -->
+    <div class="task-tabs" id="taskTabs" style="display:none">
+      <button class="task-tab active" id="tabStroop" onclick="switchTask('stroop',this)">Stroop</button>
+      <button class="task-tab" id="tabDual" onclick="switchTask('dual',this)">Dual-Task</button>
+    </div>
+
+    <div class="game-top" id="gameTop" style="display:none">
+      <div class="task-title" id="taskTitle">Stroop Color-Word</div>
+      <div class="diff-badge diff-easy" id="diffBadge">EASY</div>
+    </div>
+
+    <div class="timer-wrap" id="timerWrap" style="display:none">
+      <div class="timer-bar" id="timerBar" style="width:100%;background:var(--teal)"></div>
+    </div>
+
+    <!-- STROOP TASK -->
+    <div class="stroop-area" id="stroopArea" style="display:none">
+      <div class="stroop-instruction">WHAT COLOR IS THIS TEXT?</div>
+      <div>
+        <div class="stroop-word" id="stroopWord">RED</div>
+        <div class="stroop-condition" id="stroopCondition">CONGRUENT</div>
+      </div>
+      <div class="stroop-btns" id="stroopBtns"></div>
+    </div>
+
+    <!-- DUAL TASK -->
+    <div class="dual-area" id="dualArea" style="display:none">
+      <div class="dual-instruction">
+        Answer BOTH tasks simultaneously.<br>
+        <span style="color:var(--teal)">Left: What digit do you see?</span> &nbsp;·&nbsp;
+        <span style="color:var(--violet)">Right: What color is the circle?</span>
+      </div>
+      <div class="dual-grid">
+        <!-- Digit panel -->
+        <div class="dual-panel">
+          <div class="dual-panel-title">Digit Recognition</div>
+          <div class="dual-digit" id="dualDigit">?</div>
+          <div class="dual-digit-btns" id="dualDigitBtns"></div>
+          <div class="dual-score-row">
+            <span>Correct</span>
+            <span id="dualDigitScore" style="color:var(--teal)">0 / 0</span>
+          </div>
+        </div>
+        <!-- Color panel -->
+        <div class="dual-panel">
+          <div class="dual-panel-title">Color Recognition</div>
+          <div class="dual-shape" id="dualShape"></div>
+          <div class="dual-color-btns" id="dualColorBtns"></div>
+          <div class="dual-score-row">
+            <span>Correct</span>
+            <span id="dualColorScore" style="color:var(--violet)">0 / 0</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls" id="controls" style="display:none">
+      <button class="btn btn-secondary" onclick="resetAll()">RESET</button>
+      <button class="btn btn-primary" onclick="nextTrial()">NEXT →</button>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="panel">
+    <div class="panel-title">// Session Statistics</div>
+    <div class="stats-grid">
+      <div class="stat-cell"><div class="stat-val" id="statTrials">0</div><div class="stat-lbl">TRIALS</div></div>
+      <div class="stat-cell"><div class="stat-val" id="statAcc">—</div><div class="stat-lbl">ACCURACY</div></div>
+      <div class="stat-cell"><div class="stat-val" id="statRT">—</div><div class="stat-lbl">RT (ms)</div></div>
+      <div class="stat-cell"><div class="stat-val" id="statTask">—</div><div class="stat-lbl">TASK</div></div>
+    </div>
+
+    <div class="panel-title">// Domain Profile</div>
+    <div id="domainProfile"></div>
+
+    <div class="panel-title" style="margin-top:14px">// Clinical Notes</div>
+    <div class="engine-note" id="engineNotes">
+      Awaiting session data...<br><br>
+      Stroop Effect:<br>
+      · Congruent: word = ink color (easy)<br>
+      · Incongruent: word ≠ ink color (hard)<br>
+      · Interference = inhibition failure<br><br>
+      Dual-Task cost:<br>
+      · Single task accuracy − dual task accuracy<br>
+      · Large cost = divided attention deficit<br>
+      · Early dementia marker (β × 1.6)
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ================================================================
+// BAYESIAN ENGINE — Sprint S3 Extension
+// New domains: Attention, Inhibition, Divided Attention
+// New error weights: Stroop incongruent ×1.4, Dual-Task ×1.6
+// ================================================================
+const Engine = {
+  alpha:1, beta:1, theta:0.5,
+  trials:0, correct:0, totalRT:0,
+  a:1, b:1, alphaHist:[1], betaHist:[1],
+  stroopErrors:0, dualDigitErrors:0, dualColorErrors:0,
+  domains:{
+    'Attention':     {a:1,b:1},
+    'Inhibition':    {a:1,b:1},
+    'Divided Attn':  {a:1,b:1},
+    'Processing Spd':{a:1,b:1},
+    'Working Memory':{a:1,b:1},
+  },
+
+  update(isCorrect, rt_ms, taskType, errorSubtype) {
+    this.trials++; this.totalRT += rt_ms;
+    // Error weights
+    const weights = {
+      stroop_congruent: 1.0, stroop_incongruent: 1.4,
+      dual_digit: 1.6, dual_color: 1.6, timeout: 1.2
+    };
+    const w = weights[errorSubtype] || 1.0;
+
+    if (isCorrect) {
+      this.correct++; this.a++;
+      if (taskType==='stroop') { this.domains['Attention'].a++; this.domains['Inhibition'].a++; }
+      if (taskType==='dual')   { this.domains['Divided Attn'].a++; this.domains['Working Memory'].a++; }
+      this.domains['Processing Spd'].a += 0.5;
+    } else {
+      this.b += w;
+      if (taskType==='stroop') {
+        this.domains['Inhibition'].b += w;
+        this.domains['Attention'].b += 0.5;
+        this.stroopErrors++;
+      }
+      if (taskType==='dual') {
+        this.domains['Divided Attn'].b += w;
+        this.domains['Working Memory'].b += 0.8;
+        if (errorSubtype==='dual_digit') this.dualDigitErrors++;
+        else this.dualColorErrors++;
+      }
+    }
+
+    const sr = this.a/(this.a+this.b);
+    this.alpha = 0.3 + sr*2.7;
+    const rtF = Math.max(0,(rt_ms-1500)/3500);
+    const eF = isCorrect ? 0 : w*0.2;
+    this.beta = 0.5 + rtF + eF + (this.b/(this.a+this.b));
+    this.theta = Math.max(0.05, Math.min(0.95, this.theta + (sr-0.75)*0.15));
+
+    this.alphaHist.push(+this.alpha.toFixed(3));
+    this.betaHist.push(+this.beta.toFixed(3));
+    if (this.alphaHist.length>20) this.alphaHist.shift();
+    if (this.betaHist.length>20)  this.betaHist.shift();
+  },
+
+  getMCIRisk() {
+    if (this.trials<2) return {score:0.1,label:'BASELINE — INSUFFICIENT DATA'};
+    const bN=Math.min(this.beta/4,1), aN=1-Math.min(this.alpha/3,1);
+    const rN=Math.min(this.totalRT/this.trials/4000,1);
+    const dual = this.dualDigitErrors+this.dualColorErrors;
+    const dualPenalty = this.trials>0 ? Math.min(dual/this.trials,1)*0.15 : 0;
+    const risk = bN*0.40+aN*0.30+rN*0.15+dualPenalty;
+    return {score:risk, label: risk<0.25?'LOW — NORMAL RANGE':risk<0.5?'MILD SIGNAL — MONITOR':risk<0.7?'MODERATE — CLINICAL REVIEW':'ELEVATED — SPECIALIST REFERRAL'};
+  },
+
+  reset() {
+    this.alpha=1;this.beta=1;this.theta=0.5;
+    this.trials=0;this.correct=0;this.totalRT=0;
+    this.a=1;this.b=1;this.alphaHist=[1];this.betaHist=[1];
+    this.stroopErrors=0;this.dualDigitErrors=0;this.dualColorErrors=0;
+    for(const d of Object.values(this.domains)){d.a=1;d.b=1;}
+  }
+};
+
+// ================================================================
+// SPARKLINES
+// ================================================================
+function drawSpark(id, data, color) {
+  const c=document.getElementById(id); if(!c)return;
+  const W=c.offsetWidth||256,H=c.offsetHeight||36;
+  c.width=W;c.height=H;
+  const ctx=c.getContext('2d');ctx.clearRect(0,0,W,H);
+  if(data.length<2)return;
+  const mn=Math.min(...data)*0.85,mx=Math.max(...data)*1.15;
+  const n=v=>H-((v-mn)/(mx-mn+0.001))*H;
+  const step=W/(data.length-1);
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,color+'50');g.addColorStop(1,color+'05');
+  ctx.beginPath();ctx.moveTo(0,n(data[0]));
+  for(let i=1;i<data.length;i++)ctx.lineTo(i*step,n(data[i]));
+  ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.closePath();
+  ctx.fillStyle=g;ctx.fill();
+  ctx.beginPath();ctx.moveTo(0,n(data[0]));
+  for(let i=1;i<data.length;i++)ctx.lineTo(i*step,n(data[i]));
+  ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke();
+}
+
+// ================================================================
+// UI UPDATE
+// ================================================================
+function updateUI() {
+  const e=Engine;
+  document.getElementById('alphaVal').textContent=e.alpha.toFixed(3);
+  document.getElementById('betaVal').textContent=e.beta.toFixed(3);
+  document.getElementById('thetaVal').textContent=e.theta.toFixed(3);
+  drawSpark('alphaChart',e.alphaHist,'#00c2a8');
+  drawSpark('betaChart',e.betaHist,'#ff6b6b');
+  const risk=e.getMCIRisk();
+  const pct=Math.round(risk.score*100);
+  const fill=document.getElementById('riskFill');
+  fill.style.width=pct+'%';
+  fill.style.background=pct<25?'#00c2a8':pct<50?'#f0a500':'#ff6b6b';
+  document.getElementById('riskPct').textContent=pct+'%';
+  document.getElementById('riskDesc').textContent=risk.label;
+  document.getElementById('statTrials').textContent=e.trials;
+  document.getElementById('statAcc').textContent=e.trials?Math.round(e.correct/e.trials*100)+'%':'—';
+  document.getElementById('statRT').textContent=e.trials?Math.round(e.totalRT/e.trials):'—';
+  document.getElementById('errStroop').textContent=e.stroopErrors;
+  document.getElementById('errDualD').textContent=e.dualDigitErrors;
+  document.getElementById('errDualC').textContent=e.dualColorErrors;
+  const diff=e.theta<0.35?{l:'EASY',c:'diff-easy'}:e.theta<0.65?{l:'MEDIUM',c:'diff-medium'}:{l:'HARD',c:'diff-hard'};
+  const b=document.getElementById('diffBadge');
+  if(b){b.textContent=diff.l;b.className='diff-badge '+diff.c;}
+  document.getElementById('domainProfile').innerHTML=Object.entries(e.domains).map(([name,d])=>{
+    const s=d.a/(d.a+d.b);
+    return `<div class="domain-row">
+      <div class="domain-name"><span style="font-size:10px">${name}</span><span style="font-family:'DM Mono',monospace;font-size:10px;color:var(--muted)">${Math.round(s*100)}%</span></div>
+      <div class="domain-bar-bg"><div class="domain-bar-fill" style="width:${s*100}%;background:${s>0.7?'#00c2a8':s>0.5?'#f0a500':'#ff6b6b'}"></div></div>
+    </div>`;
+  }).join('');
+  if(e.trials>=2){
+    document.getElementById('engineNotes').innerHTML=
+      `α=${e.alpha.toFixed(3)} — ${e.alpha>2?'Strong':'Normal/impaired'}<br>`+
+      `β=${e.beta.toFixed(3)} — ${e.beta>2.5?'⚠ Elevated':'Normal'}<br>`+
+      `Stroop errors: ${e.stroopErrors} (β×1.4)<br>`+
+      `Dual errors: ${e.dualDigitErrors+e.dualColorErrors} (β×1.6)<br><br>`+
+      `Posterior: Beta(${e.a.toFixed(0)},${e.b.toFixed(0)})<br>`+
+      `Mean RT: ${Math.round(e.totalRT/e.trials)}ms<br>`+
+      `Success: ${Math.round(e.correct/e.trials*100)}%`;
+  }
+}
+
+function addLog(n,ok,rt,task) {
+  const c=document.getElementById('logEntries');
+  const d=document.createElement('div');d.className='log-entry';
+  d.innerHTML=`<span class="log-t">#${n}</span><span style="font-size:9px">${task}</span><span class="${ok?'log-ok':'log-err'}">${ok?'✓ '+rt+'ms':'✗ ERR'}</span>`;
+  c.insertBefore(d,c.firstChild);
+  if(c.children.length>12)c.removeChild(c.lastChild);
+}
+
+function showFlash(ok) {
+  const el=document.createElement('div');el.className='flash';
+  el.textContent=ok?'✓':'✗';el.style.color=ok?'var(--teal)':'var(--warn)';
+  document.getElementById('gameArea').appendChild(el);
+  setTimeout(()=>el.remove(),800);
+}
+
+// ================================================================
+// STROOP ENGINE
+// ================================================================
+const COLORS=[
+  {name:'RED',   hex:'#ff6b6b'},
+  {name:'CYAN',  hex:'#00c2a8'},
+  {name:'GOLD',  hex:'#f0a500'},
+  {name:'VIOLET',hex:'#9c6cff'},
+];
+let stroopCorrect=null, stroopDone=false, stroopTimerInt=null, stroopStart=0;
+
+function initStroop() {
+  stroopDone=false;
+  document.getElementById('taskTitle').textContent='Stroop Color-Word';
+  document.getElementById('statTask').textContent='STROOP';
+
+  // Difficulty: higher θ = more incongruent
+  const incongruent = Math.random()<(0.3+Engine.theta*0.6);
+  const wordColor=COLORS[Math.floor(Math.random()*COLORS.length)];
+  let inkColor=wordColor;
+  if(incongruent){
+    const others=COLORS.filter(c=>c.name!==wordColor.name);
+    inkColor=others[Math.floor(Math.random()*others.length)];
+  }
+  stroopCorrect=inkColor.name;
+  document.getElementById('stroopWord').textContent=wordColor.name;
+  document.getElementById('stroopWord').style.color=inkColor.hex;
+  document.getElementById('stroopCondition').textContent=incongruent?'INCONGRUENT — harder':'CONGRUENT — easier';
+  document.getElementById('stroopCondition').style.color=incongruent?'var(--warn)':'var(--teal)';
+
+  // Shuffle answer buttons
+  const shuffled=[...COLORS].sort(()=>Math.random()-0.5);
+  document.getElementById('stroopBtns').innerHTML=shuffled.map(c=>`
+    <button class="stroop-btn" onclick="answerStroop('${c.name}','${incongruent?'stroop_incongruent':'stroop_congruent'}',this)"
+      style="color:${c.hex};border-color:${c.hex}20">${c.name}</button>
+  `).join('');
+
+  stroopStart=Date.now();
+  startTimer(10);
+}
+
+function answerStroop(answer, subtype, btn) {
+  if(stroopDone)return; stroopDone=true;
+  clearInterval(stroopTimerInt); clearInterval(timerInt);
+  const rt=Date.now()-stroopStart;
+  const ok=answer===stroopCorrect;
+  btn.classList.add(ok?'flash-ok':'flash-err');
+  Engine.update(ok,rt,'stroop',subtype);
+  addLog(Engine.trials,ok,rt,'Stroop');
+  showFlash(ok);
+  updateUI();
+  if(autoBoth) setTimeout(()=>{switchToNext();},700);
+  else setTimeout(()=>{if(currentTask==='stroop')initStroop();},900);
+}
+
+// ================================================================
+// DUAL TASK ENGINE
+// ================================================================
+let dualDigitCorrect=null, dualColorCorrect=null;
+let dualDigitDone=false, dualColorDone=false;
+let dualDigitTotal=0, dualDigitRight=0;
+let dualColorTotal=0, dualColorRight=0;
+let dualStart=0;
+
+const DUAL_COLORS=[
+  {name:'RED',hex:'#ff6b6b'},{name:'TEAL',hex:'#00c2a8'},
+  {name:'GOLD',hex:'#f0a500'},{name:'VIOLET',hex:'#9c6cff'},
+];
+
+function initDual() {
+  dualDigitDone=false; dualColorDone=false;
+  document.getElementById('taskTitle').textContent='Dual-Task';
+  document.getElementById('statTask').textContent='DUAL';
+
+  // Random digit 1-9
+  dualDigitCorrect=Math.floor(Math.random()*9)+1;
+  document.getElementById('dualDigit').textContent=dualDigitCorrect;
+
+  // Random color
+  dualColorCorrect=DUAL_COLORS[Math.floor(Math.random()*DUAL_COLORS.length)];
+  document.getElementById('dualShape').style.background=dualColorCorrect.hex;
+  document.getElementById('dualShape').style.borderColor=dualColorCorrect.hex+'60';
+
+  // Digit buttons: 1-9 shuffled
+  const digits=[1,2,3,4,5,6,7,8,9].sort(()=>Math.random()-0.5);
+  document.getElementById('dualDigitBtns').innerHTML=digits.map(d=>`
+    <button class="dual-digit-btn" onclick="answerDualDigit(${d},this)">${d}</button>
+  `).join('');
+
+  // Color buttons shuffled
+  const cols=[...DUAL_COLORS].sort(()=>Math.random()-0.5);
+  document.getElementById('dualColorBtns').innerHTML=cols.map(c=>`
+    <button class="dual-color-btn" onclick="answerDualColor('${c.name}',this)"
+      style="color:${c.hex};border-color:${c.hex}40">${c.name}</button>
+  `).join('');
+
+  dualStart=Date.now();
+  startTimer(12);
+}
+
+function answerDualDigit(answer,btn) {
+  if(dualDigitDone)return; dualDigitDone=true;
+  const ok=answer===dualDigitCorrect;
+  btn.style.background=ok?'rgba(0,194,168,0.2)':'rgba(255,107,107,0.2)';
+  btn.style.borderColor=ok?'#00c2a8':'#ff6b6b';
+  dualDigitTotal++; if(ok)dualDigitRight++;
+  document.getElementById('dualDigitScore').textContent=`${dualDigitRight} / ${dualDigitTotal}`;
+  if(!ok) Engine.update(false,Date.now()-dualStart,'dual','dual_digit');
+  checkDualComplete(ok,'digit');
+}
+
+function answerDualColor(answer,btn) {
+  if(dualColorDone)return; dualColorDone=true;
+  const ok=answer===dualColorCorrect.name;
+  btn.style.background=ok?'rgba(108,99,255,0.2)':'rgba(255,107,107,0.2)';
+  btn.style.borderColor=ok?'#6c63ff':'#ff6b6b';
+  dualColorTotal++; if(ok)dualColorRight++;
+  document.getElementById('dualColorScore').textContent=`${dualColorRight} / ${dualColorTotal}`;
+  if(!ok) Engine.update(false,Date.now()-dualStart,'dual','dual_color');
+  checkDualComplete(ok,'color');
+}
+
+function checkDualComplete(ok,which) {
+  if(dualDigitDone && dualColorDone){
+    clearInterval(timerInt);
+    const rt=Date.now()-dualStart;
+    const bothOk=dualDigitDone&&dualColorDone&&
+      document.getElementById('dualDigitScore').textContent.startsWith(dualDigitRight)&&ok;
+    Engine.update(bothOk,rt,'dual',null);
+    addLog(Engine.trials,bothOk,rt,'Dual');
+    showFlash(bothOk);
+    updateUI();
+    if(autoBoth) setTimeout(()=>{switchToNext();},800);
+    else setTimeout(()=>{if(currentTask==='dual')initDual();},1000);
+  }
+}
+
+// ================================================================
+// TASK SWITCHING
+// ================================================================
+let currentTask='stroop', autoBoth=false, autoCount=0;
+let timerInt=null;
+
+function selectTask(which) {
+  document.getElementById('overlay').style.display='none';
+  document.getElementById('taskTabs').style.display='flex';
+  document.getElementById('gameTop').style.display='flex';
+  document.getElementById('timerWrap').style.display='block';
+  document.getElementById('controls').style.display='flex';
+  autoBoth=(which==='both');
+  autoCount=0;
+  if(which==='stroop'||which==='both'){
+    currentTask='stroop';
+    document.getElementById('tabStroop').classList.add('active');
+    document.getElementById('tabDual').classList.remove('active');
+    showStroop();
+  } else {
+    currentTask='dual';
+    document.getElementById('tabDual').classList.add('active');
+    document.getElementById('tabStroop').classList.remove('active');
+    showDual();
+  }
+}
+
+function switchTask(which, el) {
+  autoBoth=false;
+  document.querySelectorAll('.task-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  currentTask=which;
+  clearInterval(timerInt);
+  if(which==='stroop'){showStroop();}else{showDual();}
+}
+
+function switchToNext() {
+  autoCount++;
+  if(autoCount%2===0){currentTask='stroop';showStroop();}
+  else{currentTask='dual';showDual();}
+}
+
+function showStroop() {
+  document.getElementById('stroopArea').style.display='flex';
+  document.getElementById('dualArea').style.display='none';
+  initStroop();
+}
+function showDual() {
+  document.getElementById('stroopArea').style.display='none';
+  document.getElementById('dualArea').style.display='flex';
+  initDual();
+}
+
+function nextTrial() { clearInterval(timerInt); if(currentTask==='stroop')initStroop();else initDual(); }
+
+function resetAll() {
+  Engine.reset(); clearInterval(timerInt);
+  dualDigitTotal=0;dualDigitRight=0;dualColorTotal=0;dualColorRight=0;autoCount=0;
+  document.getElementById('logEntries').innerHTML='';
+  document.getElementById('overlay').style.display='flex';
+  document.getElementById('taskTabs').style.display='none';
+  document.getElementById('gameTop').style.display='none';
+  document.getElementById('timerWrap').style.display='none';
+  document.getElementById('controls').style.display='none';
+  document.getElementById('stroopArea').style.display='none';
+  document.getElementById('dualArea').style.display='none';
+  document.getElementById('dualDigitScore').textContent='0 / 0';
+  document.getElementById('dualColorScore').textContent='0 / 0';
+  updateUI();
+}
+
+function startTimer(seconds) {
+  const bar=document.getElementById('timerBar');
+  clearInterval(timerInt);
+  bar.style.width='100%';
+  const startMs=Date.now();
+  timerInt=setInterval(()=>{
+    const pct=Math.max(0,1-(Date.now()-startMs)/1000/seconds);
+    bar.style.width=(pct*100)+'%';
+    bar.style.background=pct>0.5?'var(--teal)':pct>0.25?'#f0a500':'#ff6b6b';
+    if(pct<=0){
+      clearInterval(timerInt);
+      Engine.update(false,seconds*1000,currentTask,'timeout');
+      addLog(Engine.trials,false,'TIMEOUT',currentTask==='stroop'?'Stroop':'Dual');
+      showFlash(false);
+      updateUI();
+    }
+  },100);
+}
+
+// INIT
+updateUI();
+</script>
+</body>
+</html>

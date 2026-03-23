@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CEREBRA-CogAssess · Bayesian Adaptive Engine</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #0a0d12;
+    --surface: #111620;
+    --panel: #161c28;
+    --border: #1e2a3a;
+    --accent: #00c2a8;
+    --accent2: #6c63ff;
+    --warn: #ff6b6b;
+    --text: #d4e0ee;
+    --muted: #5a7a99;
+    --node-idle: #1e2a3a;
+    --node-active: #00c2a8;
+    --node-done: #204a3a;
+    --node-error: #4a1e1e;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,194,168,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,194,168,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 32px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(10,13,18,0.9);
+    backdrop-filter: blur(12px);
+    position: sticky; top: 0; z-index: 100;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-mark {
+    width: 36px; height: 36px;
+    background: var(--accent);
+    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+    display: flex; align-items: center; justify-content: center;
+    animation: pulse-hex 3s ease-in-out infinite;
+  }
+
+  @keyframes pulse-hex {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.8; transform: scale(0.95); }
+  }
+
+  .logo-text { font-size: 15px; font-weight: 800; letter-spacing: 0.1em; }
+  .logo-sub { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted); letter-spacing: 0.15em; }
+
+  .header-badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    padding: 5px 12px;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    border-radius: 2px;
+    letter-spacing: 0.1em;
+  }
+
+  /* MAIN LAYOUT */
+  main {
+    display: grid;
+    grid-template-columns: 340px 1fr 300px;
+    gap: 0;
+    height: calc(100vh - 65px);
+  }
+
+  /* PANELS */
+  .panel {
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 24px;
+  }
+
+  .panel:last-child { border-right: none; border-left: 1px solid var(--border); }
+
+  .panel-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* BAYESIAN PARAMS DISPLAY */
+  .param-block {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 16px;
+    margin-bottom: 12px;
+  }
+
+  .param-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    margin-bottom: 8px;
+  }
+
+  .param-value {
+    font-family: 'DM Mono', monospace;
+    font-size: 28px;
+    font-weight: 500;
+    color: var(--accent);
+    line-height: 1;
+  }
+
+  .param-desc {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 6px;
+    line-height: 1.5;
+  }
+
+  /* SPARKLINE */
+  .sparkline-container {
+    margin-top: 8px;
+    height: 40px;
+    position: relative;
+  }
+
+  .sparkline-container canvas {
+    width: 100%; height: 100%;
+  }
+
+  /* RISK GAUGE */
+  .risk-gauge {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 16px;
+    margin-bottom: 12px;
+  }
+
+  .gauge-bar {
+    height: 8px;
+    background: var(--border);
+    border-radius: 4px;
+    margin: 10px 0;
+    overflow: hidden;
+  }
+
+  .gauge-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1),
+                background 0.8s ease;
+  }
+
+  .risk-label {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  /* SESSION LOG */
+  .log-entry {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 10px;
+    align-items: center;
+    animation: slide-in 0.3s ease;
+  }
+
+  @keyframes slide-in {
+    from { opacity: 0; transform: translateX(-10px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  .log-t { color: var(--muted); }
+  .log-correct { color: var(--accent); }
+  .log-error { color: var(--warn); }
+
+  /* GAME AREA */
+  .game-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 32px;
+    background: var(--bg);
+    position: relative;
+  }
+
+  .game-header {
+    width: 100%;
+    max-width: 640px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+  }
+
+  .task-name {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+  }
+
+  .difficulty-badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    padding: 4px 10px;
+    border-radius: 2px;
+    border: 1px solid;
+    letter-spacing: 0.1em;
+  }
+
+  .diff-easy { color: var(--accent); border-color: var(--accent); }
+  .diff-medium { color: #f0a500; border-color: #f0a500; }
+  .diff-hard { color: var(--warn); border-color: var(--warn); }
+
+  /* TIMER BAR */
+  .timer-bar-wrap {
+    width: 100%;
+    max-width: 640px;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-bottom: 24px;
+    overflow: hidden;
+  }
+
+  .timer-bar {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 2px;
+    transition: width 0.1s linear, background 0.5s ease;
+  }
+
+  /* TRAIL CANVAS */
+  #trailCanvas {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    cursor: crosshair;
+    touch-action: none;
+    max-width: 640px;
+    width: 100%;
+  }
+
+  /* STROOP TASK */
+  .stroop-task {
+    width: 100%;
+    max-width: 640px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 32px;
+  }
+
+  .stroop-word {
+    font-size: 72px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    transition: opacity 0.2s;
+    text-align: center;
+  }
+
+  .stroop-buttons {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    width: 100%;
+  }
+
+  .stroop-btn {
+    padding: 18px 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: 4px;
+    cursor: pointer;
+    letter-spacing: 0.05em;
+    transition: all 0.15s ease;
+  }
+
+  .stroop-btn:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-2px); }
+  .stroop-btn.correct-flash { background: rgba(0,194,168,0.2); border-color: var(--accent); }
+  .stroop-btn.wrong-flash { background: rgba(255,107,107,0.2); border-color: var(--warn); }
+
+  /* DIGIT SPAN */
+  .digit-span-task {
+    width: 100%; max-width: 640px;
+    display: flex; flex-direction: column; align-items: center;
+    gap: 28px;
+  }
+
+  .digit-display {
+    display: flex; gap: 16px; align-items: center;
+    min-height: 80px;
+  }
+
+  .digit-cell {
+    width: 64px; height: 80px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'DM Mono', monospace;
+    font-size: 36px;
+    font-weight: 500;
+    transition: all 0.3s ease;
+  }
+
+  .digit-cell.showing { border-color: var(--accent); color: var(--accent); background: rgba(0,194,168,0.1); }
+  .digit-cell.hidden { color: transparent; }
+
+  .digit-input-row {
+    display: flex; gap: 8px;
+  }
+
+  .digit-input-btn {
+    width: 52px; height: 52px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 20px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .digit-input-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* TASK SELECTOR */
+  .task-selector {
+    display: flex; gap: 8px;
+    width: 100%; max-width: 640px;
+    margin-bottom: 24px;
+  }
+
+  .task-tab {
+    flex: 1;
+    padding: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+
+  .task-tab.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,194,168,0.08);
+  }
+
+  /* SESSION CTRL */
+  .session-ctrl {
+    width: 100%;
+    max-width: 640px;
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+  }
+
+  .btn {
+    flex: 1;
+    padding: 12px;
+    border-radius: 4px;
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #000;
+    border: none;
+  }
+
+  .btn-primary:hover { opacity: 0.85; transform: translateY(-1px); }
+
+  .btn-secondary {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+
+  .btn-secondary:hover { border-color: var(--muted); color: var(--text); }
+
+  /* RIGHT PANEL */
+  .domain-scores { display: flex; flex-direction: column; gap: 10px; }
+
+  .domain-row {
+    display: flex; flex-direction: column; gap: 4px;
+  }
+
+  .domain-name {
+    display: flex; justify-content: space-between;
+    font-size: 11px;
+  }
+
+  .domain-bar-bg {
+    height: 6px; background: var(--border); border-radius: 3px; overflow: hidden;
+  }
+
+  .domain-bar-fill {
+    height: 100%; border-radius: 3px;
+    background: var(--accent2);
+    transition: width 1s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  .stats-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .stat-cell {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 12px;
+    text-align: center;
+  }
+
+  .stat-val {
+    font-family: 'DM Mono', monospace;
+    font-size: 22px;
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .stat-lbl {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    margin-top: 2px;
+  }
+
+  /* INSTRUCTIONS OVERLAY */
+  .instructions {
+    position: absolute; inset: 0;
+    background: rgba(10,13,18,0.95);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 50;
+    flex-direction: column;
+    gap: 24px;
+    padding: 40px;
+  }
+
+  .inst-box {
+    max-width: 480px;
+    text-align: center;
+  }
+
+  .inst-title { font-size: 28px; font-weight: 800; margin-bottom: 12px; }
+  .inst-text { font-size: 14px; color: var(--muted); line-height: 1.7; }
+
+  .feedback-flash {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 48px;
+    font-weight: 800;
+    pointer-events: none;
+    animation: flash-out 0.6s ease forwards;
+    z-index: 30;
+  }
+
+  @keyframes flash-out {
+    0% { opacity: 1; transform: translate(-50%, -60%) scale(1.2); }
+    100% { opacity: 0; transform: translate(-50%, -80%) scale(0.9); }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">
+      <div class="logo-mark"></div>
+      <div>
+        <div class="logo-text">CEREBRA</div>
+        <div class="logo-sub">CogAssess · Bayesian Engine v0.1</div>
+      </div>
+    </div>
+    <div class="header-badge">PROTOTYPE · CEREBRA LABORATORIES AG</div>
+  </header>
+
+  <main>
+    <!-- LEFT: Bayesian Parameters -->
+    <div class="panel">
+      <div class="panel-title">// Bayesian Engine · Live Parameters</div>
+
+      <div class="param-block">
+        <div class="param-label">α — LEARNING RATE</div>
+        <div class="param-value" id="alphaVal">1.00</div>
+        <div class="param-desc">Correct responses increase α. Higher α → faster acquisition rate.</div>
+        <div class="sparkline-container"><canvas id="alphaChart"></canvas></div>
+      </div>
+
+      <div class="param-block">
+        <div class="param-label">β — FORGETTING RATE</div>
+        <div class="param-value" id="betaVal">1.00</div>
+        <div class="param-desc">Errors &amp; latency increase β. Elevated β → accelerated decay — dementia biomarker.</div>
+        <div class="sparkline-container"><canvas id="betaChart"></canvas></div>
+      </div>
+
+      <div class="param-block">
+        <div class="param-label">θ — CURRENT DIFFICULTY</div>
+        <div class="param-value" id="thetaVal">0.50</div>
+        <div class="param-desc">Adaptive difficulty targeting 75% success rate (Bayesian IRT branching).</div>
+      </div>
+
+      <div class="risk-gauge">
+        <div class="param-label">MCI RISK SCORE</div>
+        <div class="gauge-bar"><div class="gauge-fill" id="riskFill" style="width:10%;background:var(--accent)"></div></div>
+        <div class="risk-label">
+          <span>LOW</span>
+          <span id="riskPct">10%</span>
+          <span>HIGH</span>
+        </div>
+        <div class="param-desc" id="riskDesc" style="margin-top:8px">Baseline — insufficient data</div>
+      </div>
+
+      <div class="panel-title" style="margin-top:16px">// Response Log</div>
+      <div id="logEntries"></div>
+    </div>
+
+    <!-- CENTER: Game Area -->
+    <div class="game-area" id="gameArea">
+
+      <div class="instructions" id="instructionsOverlay">
+        <div class="inst-box">
+          <div class="inst-title">CEREBRA-CogAssess</div>
+          <div class="inst-text">
+            This prototype demonstrates the Bayesian adaptive engine running three cognitive tasks: Trail-Making, Stroop Color-Word, and Digit Span.<br><br>
+            The engine tracks your α (learning) and β (forgetting) parameters in real-time, adapting difficulty and computing an MCI risk profile.<br><br>
+            <strong>Select a task and begin the session.</strong>
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="startSession()" style="max-width:240px">BEGIN SESSION</button>
+      </div>
+
+      <div class="task-selector" id="taskSelector" style="display:none">
+        <button class="task-tab active" onclick="selectTask('trail',this)">Trail-Making A</button>
+        <button class="task-tab" onclick="selectTask('stroop',this)">Stroop</button>
+        <button class="task-tab" onclick="selectTask('digit',this)">Digit Span</button>
+      </div>
+
+      <div class="game-header" id="gameHeader" style="display:none">
+        <div class="task-name" id="taskName">Trail-Making Test A</div>
+        <div class="difficulty-badge diff-easy" id="diffBadge">DIFFICULTY: EASY</div>
+      </div>
+
+      <div class="timer-bar-wrap" id="timerWrap" style="display:none">
+        <div class="timer-bar" id="timerBar" style="width:100%"></div>
+      </div>
+
+      <!-- Trail Making -->
+      <canvas id="trailCanvas" width="640" height="420" style="display:none"></canvas>
+
+      <!-- Stroop Task -->
+      <div class="stroop-task" id="stroopTask" style="display:none">
+        <div style="text-align:center">
+          <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);margin-bottom:8px">WHAT COLOR IS THIS TEXT?</div>
+          <div class="stroop-word" id="stroopWord">RED</div>
+        </div>
+        <div class="stroop-buttons" id="stroopButtons"></div>
+      </div>
+
+      <!-- Digit Span -->
+      <div class="digit-span-task" id="digitTask" style="display:none">
+        <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted)" id="digitInstruction">MEMORIZE THE SEQUENCE</div>
+        <div class="digit-display" id="digitDisplay"></div>
+        <div class="digit-input-row" id="digitInputRow" style="display:none"></div>
+        <div id="digitFeedback" style="font-family:'DM Mono',monospace;font-size:13px;min-height:24px"></div>
+      </div>
+
+      <div class="session-ctrl" id="sessionCtrl" style="display:none">
+        <button class="btn btn-secondary" onclick="resetSession()">RESET SESSION</button>
+        <button class="btn btn-primary" id="nextBtn" onclick="nextTrial()">NEXT TRIAL →</button>
+      </div>
+    </div>
+
+    <!-- RIGHT: Domain Scores -->
+    <div class="panel">
+      <div class="panel-title">// Session Statistics</div>
+
+      <div class="stats-grid">
+        <div class="stat-cell"><div class="stat-val" id="statTrials">0</div><div class="stat-lbl">TRIALS</div></div>
+        <div class="stat-cell"><div class="stat-val" id="statCorrect">—</div><div class="stat-lbl">ACCURACY</div></div>
+        <div class="stat-cell"><div class="stat-val" id="statRt">—</div><div class="stat-lbl">RT (ms)</div></div>
+        <div class="stat-cell"><div class="stat-val" id="statDiff">0.50</div><div class="stat-lbl">Θ CURRENT</div></div>
+      </div>
+
+      <div class="panel-title">// Domain Risk Profile</div>
+      <div class="domain-scores" id="domainScores">
+        <!-- filled by JS -->
+      </div>
+
+      <div class="panel-title" style="margin-top:20px">// Engine Notes</div>
+      <div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);line-height:1.8" id="engineNotes">
+        Awaiting session data...<br><br>
+        Model: Bayesian IRT + Rate-of-Forgetting (Sense et al., 2016)<br>
+        Cold-start: Jeffreys prior α₀=1, β₀=1<br>
+        Difficulty target: 75% success rate<br>
+        Update rule: posterior conjugate Beta<br>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+// ========================================================
+// CEREBRA BAYESIAN ADAPTIVE ENGINE
+// Based on Sense et al. (2016) Rate-of-Forgetting model
+// ========================================================
+
+const BayesianEngine = {
+  // State
+  alpha: 1.0,   // learning rate (acquisition speed)
+  beta: 1.0,    // forgetting rate (decay speed)
+  theta: 0.5,   // current difficulty [0,1]
+  trials: 0,
+  correct: 0,
+  totalRt: 0,
+  alphaHistory: [1.0],
+  betaHistory: [1.0],
+
+  // Conjugate Beta prior parameters
+  a: 1.0,  // successes + 1 (Beta prior)
+  b: 1.0,  // failures + 1
+
+  // Domain trackers
+  domains: {
+    'Episodic Memory':    { a: 1, b: 1 },
+    'Executive Function': { a: 1, b: 1 },
+    'Processing Speed':   { a: 1, b: 1 },
+    'Language':           { a: 1, b: 1 },
+    'Attention':          { a: 1, b: 1 },
+  },
+
+  update(isCorrect, rt_ms, domain) {
+    this.trials++;
+    this.totalRt += rt_ms;
+
+    // Bayesian Beta conjugate update
+    if (isCorrect) {
+      this.correct++;
+      this.a++;
+      if (domain && this.domains[domain]) this.domains[domain].a++;
+    } else {
+      this.b++;
+      if (domain && this.domains[domain]) this.domains[domain].b++;
+    }
+
+    // Compute alpha from success rate (posterior mean)
+    const successRate = this.a / (this.a + this.b);
+    this.alpha = 0.3 + successRate * 2.7;  // map [0,1] → [0.3, 3.0]
+
+    // Beta increases with RT deviation and errors
+    const rtFactor = Math.max(0, (rt_ms - 1500) / 3000);  // baseline 1500ms
+    const errorFactor = isCorrect ? 0 : 0.3;
+    this.beta = 0.5 + rtFactor + errorFactor + (this.b / (this.a + this.b));
+
+    // Adaptive difficulty: if success rate > 0.75 → increase; < 0.65 → decrease
+    const targetRate = 0.75;
+    const delta = (successRate - targetRate) * 0.15;
+    this.theta = Math.max(0.05, Math.min(0.95, this.theta + delta));
+
+    this.alphaHistory.push(+this.alpha.toFixed(3));
+    this.betaHistory.push(+this.beta.toFixed(3));
+    if (this.alphaHistory.length > 20) this.alphaHistory.shift();
+    if (this.betaHistory.length > 20) this.betaHistory.shift();
+
+    return { alpha: this.alpha, beta: this.beta, theta: this.theta };
+  },
+
+  getMCIRisk() {
+    // Risk model: elevated beta + low alpha + high RT → MCI signal
+    if (this.trials < 3) return { score: 0.1, label: 'BASELINE — INSUFFICIENT DATA' };
+    const betaNorm = Math.min(this.beta / 4.0, 1.0);
+    const alphaNorm = 1 - Math.min(this.alpha / 3.0, 1.0);
+    const rtNorm = Math.min(this.totalRt / this.trials / 4000, 1.0);
+    const risk = (betaNorm * 0.45 + alphaNorm * 0.35 + rtNorm * 0.20);
+    let label = risk < 0.25 ? 'LOW — NORMAL RANGE'
+              : risk < 0.50 ? 'MILD SIGNAL — MONITOR'
+              : risk < 0.70 ? 'MODERATE — CLINICAL REVIEW INDICATED'
+              : 'ELEVATED — FLAG FOR SPECIALIST';
+    return { score: risk, label };
+  },
+
+  getDomainProfile() {
+    return Object.entries(this.domains).map(([name, d]) => ({
+      name,
+      score: d.a / (d.a + d.b),
+    }));
+  },
+
+  getDifficulty() {
+    if (this.theta < 0.35) return { label: 'EASY', cls: 'diff-easy' };
+    if (this.theta < 0.65) return { label: 'MEDIUM', cls: 'diff-medium' };
+    return { label: 'HARD', cls: 'diff-hard' };
+  },
+
+  reset() {
+    this.alpha = 1.0; this.beta = 1.0; this.theta = 0.5;
+    this.trials = 0; this.correct = 0; this.totalRt = 0;
+    this.a = 1.0; this.b = 1.0;
+    this.alphaHistory = [1.0]; this.betaHistory = [1.0];
+    for (const d of Object.values(this.domains)) { d.a = 1; d.b = 1; }
+  }
+};
+
+// ========================================================
+// SPARKLINE RENDERER
+// ========================================================
+function drawSparkline(canvasId, data, color) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.offsetWidth || 280;
+  const H = canvas.offsetHeight || 40;
+  canvas.width = W; canvas.height = H;
+  ctx.clearRect(0, 0, W, H);
+  if (data.length < 2) return;
+  const min = Math.min(...data) * 0.8;
+  const max = Math.max(...data) * 1.2;
+  const norm = v => H - ((v - min) / (max - min + 0.001)) * H;
+  const step = W / (data.length - 1);
+  // Gradient fill
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, color + '40');
+  grad.addColorStop(1, color + '05');
+  ctx.beginPath();
+  ctx.moveTo(0, norm(data[0]));
+  for (let i = 1; i < data.length; i++) {
+    ctx.lineTo(i * step, norm(data[i]));
+  }
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath();
+  ctx.fillStyle = grad; ctx.fill();
+  // Line
+  ctx.beginPath();
+  ctx.moveTo(0, norm(data[0]));
+  for (let i = 1; i < data.length; i++) ctx.lineTo(i * step, norm(data[i]));
+  ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke();
+}
+
+// ========================================================
+// UI UPDATE
+// ========================================================
+function updateUI() {
+  const e = BayesianEngine;
+  document.getElementById('alphaVal').textContent = e.alpha.toFixed(3);
+  document.getElementById('betaVal').textContent = e.beta.toFixed(3);
+  document.getElementById('thetaVal').textContent = e.theta.toFixed(3);
+
+  drawSparkline('alphaChart', e.alphaHistory, '#00c2a8');
+  drawSparkline('betaChart', e.betaHistory, '#ff6b6b');
+
+  const risk = e.getMCIRisk();
+  const pct = Math.round(risk.score * 100);
+  document.getElementById('riskFill').style.width = pct + '%';
+  document.getElementById('riskFill').style.background =
+    pct < 25 ? '#00c2a8' : pct < 50 ? '#f0a500' : '#ff6b6b';
+  document.getElementById('riskPct').textContent = pct + '%';
+  document.getElementById('riskDesc').textContent = risk.label;
+
+  // Stats
+  document.getElementById('statTrials').textContent = e.trials;
+  document.getElementById('statCorrect').textContent =
+    e.trials ? Math.round(e.correct / e.trials * 100) + '%' : '—';
+  document.getElementById('statRt').textContent =
+    e.trials ? Math.round(e.totalRt / e.trials) : '—';
+  document.getElementById('statDiff').textContent = e.theta.toFixed(2);
+
+  // Difficulty badge
+  const diff = e.getDifficulty();
+  const badge = document.getElementById('diffBadge');
+  badge.textContent = 'DIFFICULTY: ' + diff.label;
+  badge.className = 'difficulty-badge ' + diff.cls;
+
+  // Domain profile
+  const profile = e.getDomainProfile();
+  const container = document.getElementById('domainScores');
+  container.innerHTML = profile.map(d => `
+    <div class="domain-row">
+      <div class="domain-name">
+        <span style="font-size:11px">${d.name}</span>
+        <span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted)">${Math.round(d.score*100)}%</span>
+      </div>
+      <div class="domain-bar-bg">
+        <div class="domain-bar-fill" style="width:${d.score*100}%;background:${d.score > 0.7 ? '#00c2a8' : d.score > 0.5 ? '#f0a500' : '#ff6b6b'}"></div>
+      </div>
+    </div>
+  `).join('');
+
+  // Engine notes
+  if (e.trials >= 3) {
+    document.getElementById('engineNotes').innerHTML = `
+      α=${e.alpha.toFixed(3)} — ${e.alpha > 2 ? 'STRONG acquisition rate' : e.alpha > 1 ? 'Normal acquisition' : 'Impaired acquisition'}<br>
+      β=${e.beta.toFixed(3)} — ${e.beta > 2.5 ? '⚠ ELEVATED decay (dementia signal)' : e.beta > 1.5 ? 'Moderate decay' : 'Normal decay rate'}<br>
+      θ=${e.theta.toFixed(3)} — Adaptive target difficulty<br><br>
+      Cold-start: Jeffreys prior α₀=1, β₀=1<br>
+      Posterior: Beta(${e.a.toFixed(0)}, ${e.b.toFixed(0)})<br>
+      Success rate: ${Math.round(e.correct/e.trials*100)}%<br>
+      Mean RT: ${Math.round(e.totalRt/e.trials)}ms
+    `;
+  }
+}
+
+function addLog(trial, isCorrect, rt, taskName) {
+  const container = document.getElementById('logEntries');
+  const div = document.createElement('div');
+  div.className = 'log-entry';
+  div.innerHTML = `
+    <span class="log-t">#${trial}</span>
+    <span style="color:var(--text);font-size:10px">${taskName.substring(0,12)}</span>
+    <span class="${isCorrect ? 'log-correct' : 'log-error'}">${isCorrect ? '✓ ' + rt + 'ms' : '✗ ERR'}</span>
+  `;
+  container.insertBefore(div, container.firstChild);
+  if (container.children.length > 12) container.removeChild(container.lastChild);
+}
+
+function showFeedback(correct) {
+  const el = document.createElement('div');
+  el.className = 'feedback-flash';
+  el.textContent = correct ? '✓' : '✗';
+  el.style.color = correct ? 'var(--accent)' : 'var(--warn)';
+  document.getElementById('gameArea').appendChild(el);
+  setTimeout(() => el.remove(), 700);
+}
+
+// ========================================================
+// TASK CONTROLLER
+// ========================================================
+let currentTask = 'trail';
+let trialStartTime = 0;
+let timerInterval = null;
+let sessionActive = false;
+
+function startSession() {
+  document.getElementById('instructionsOverlay').style.display = 'none';
+  document.getElementById('taskSelector').style.display = 'flex';
+  document.getElementById('gameHeader').style.display = 'flex';
+  document.getElementById('timerWrap').style.display = 'block';
+  document.getElementById('sessionCtrl').style.display = 'flex';
+  sessionActive = true;
+  loadTask('trail');
+}
+
+function selectTask(name, el) {
+  document.querySelectorAll('.task-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  loadTask(name);
+}
+
+function loadTask(name) {
+  currentTask = name;
+  ['trailCanvas','stroopTask','digitTask'].forEach(id => {
+    document.getElementById(id).style.display = 'none';
+  });
+  clearInterval(timerInterval);
+
+  if (name === 'trail') {
+    document.getElementById('taskName').textContent = 'Trail-Making Test A';
+    document.getElementById('trailCanvas').style.display = 'block';
+    initTrail();
+  } else if (name === 'stroop') {
+    document.getElementById('taskName').textContent = 'Stroop Color-Word';
+    document.getElementById('stroopTask').style.display = 'flex';
+    initStroop();
+  } else if (name === 'digit') {
+    document.getElementById('taskName').textContent = 'Digit Span';
+    document.getElementById('digitTask').style.display = 'flex';
+    initDigitSpan();
+  }
+}
+
+function nextTrial() { loadTask(currentTask); }
+
+function resetSession() {
+  BayesianEngine.reset();
+  document.getElementById('logEntries').innerHTML = '';
+  updateUI();
+  loadTask(currentTask);
+}
+
+// ========================================================
+// TASK 1: TRAIL-MAKING TEST A
+// Numbers 1–N, connect in order
+// ========================================================
+let trailNodes = [], trailNext = 1, trailDrawing = false;
+let trailPath = [], trailErrors = 0;
+
+function initTrail() {
+  const canvas = document.getElementById('trailCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  // Difficulty controls node count
+  const n = Math.round(6 + BayesianEngine.theta * 9); // 6–15 nodes
+  trailNodes = []; trailNext = 1; trailErrors = 0; trailPath = [];
+
+  // Place nodes without overlap
+  for (let i = 0; i < n; i++) {
+    let pos, ok, tries = 0;
+    do {
+      ok = true;
+      pos = { x: 50 + Math.random() * (W - 100), y: 40 + Math.random() * (H - 80) };
+      for (const nd of trailNodes) {
+        if (Math.hypot(nd.x - pos.x, nd.y - pos.y) < 60) { ok = false; break; }
+      }
+      tries++;
+    } while (!ok && tries < 200);
+    trailNodes.push({ ...pos, n: i + 1, done: false });
+  }
+
+  drawTrail(ctx, W, H);
+  startTimer(n * 4);  // seconds
+
+  trailDrawing = false;
+  trialStartTime = Date.now();
+
+  // Events
+  canvas.onmousedown = (e) => { trailDrawing = true; checkTrailHit(e, canvas, ctx, W, H); };
+  canvas.onmousemove = (e) => { if (trailDrawing) checkTrailHit(e, canvas, ctx, W, H); };
+  canvas.onmouseup = () => { trailDrawing = false; };
+  canvas.ontouchstart = (e) => { e.preventDefault(); trailDrawing = true; checkTrailHit(e.touches[0], canvas, ctx, W, H); };
+  canvas.ontouchmove = (e) => { e.preventDefault(); if (trailDrawing) checkTrailHit(e.touches[0], canvas, ctx, W, H); };
+}
+
+function getCanvasPos(e, canvas) {
+  const r = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / r.width;
+  const scaleY = canvas.height / r.height;
+  return { x: (e.clientX - r.left) * scaleX, y: (e.clientY - r.top) * scaleY };
+}
+
+function checkTrailHit(e, canvas, ctx, W, H) {
+  const pos = getCanvasPos(e, canvas);
+  const node = trailNodes.find(n => !n.done && n.n === trailNext && Math.hypot(n.x - pos.x, n.y - pos.y) < 22);
+  if (node) {
+    trailPath.push(node);
+    node.done = true;
+    trailNext++;
+    drawTrail(ctx, W, H);
+    if (trailNext > trailNodes.length) {
+      // Completed!
+      clearInterval(timerInterval);
+      const rt = Date.now() - trialStartTime;
+      const res = BayesianEngine.update(trailErrors === 0, rt, 'Executive Function');
+      addLog(res.trials || BayesianEngine.trials, trailErrors === 0, rt, 'Trail-Making');
+      showFeedback(true);
+      updateUI();
+    }
+  } else {
+    // Check if they hit a wrong node
+    const wrong = trailNodes.find(n => !n.done && n.n !== trailNext && Math.hypot(n.x - pos.x, n.y - pos.y) < 22);
+    if (wrong) { trailErrors++; }
+  }
+}
+
+function drawTrail(ctx, W, H) {
+  ctx.clearRect(0, 0, W, H);
+
+  // Draw path lines
+  if (trailPath.length > 1) {
+    ctx.beginPath();
+    ctx.moveTo(trailPath[0].x, trailPath[0].y);
+    for (let i = 1; i < trailPath.length; i++) ctx.lineTo(trailPath[i].x, trailPath[i].y);
+    ctx.strokeStyle = '#00c2a8'; ctx.lineWidth = 2; ctx.stroke();
+  }
+
+  for (const nd of trailNodes) {
+    const isNext = nd.n === trailNext;
+    // Circle
+    ctx.beginPath();
+    ctx.arc(nd.x, nd.y, 20, 0, Math.PI * 2);
+    if (nd.done) {
+      ctx.fillStyle = 'rgba(0,194,168,0.15)';
+      ctx.strokeStyle = '#00c2a8';
+    } else if (isNext) {
+      ctx.fillStyle = 'rgba(0,194,168,0.25)';
+      ctx.strokeStyle = '#00c2a8';
+    } else {
+      ctx.fillStyle = '#161c28';
+      ctx.strokeStyle = '#1e2a3a';
+    }
+    ctx.lineWidth = 2;
+    ctx.fill(); ctx.stroke();
+    // Number
+    ctx.fillStyle = nd.done ? '#00c2a8' : isNext ? '#fff' : '#5a7a99';
+    ctx.font = `${isNext ? 'bold ' : ''}14px DM Mono, monospace`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(nd.n, nd.x, nd.y);
+    // Pulse ring on next node
+    if (isNext) {
+      ctx.beginPath();
+      ctx.arc(nd.x, nd.y, 26, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(0,194,168,0.3)';
+      ctx.lineWidth = 1; ctx.stroke();
+    }
+  }
+}
+
+// ========================================================
+// TASK 2: STROOP COLOR-WORD
+// ========================================================
+const COLORS = [
+  { name: 'RED', hex: '#ff6b6b' },
+  { name: 'CYAN', hex: '#00c2a8' },
+  { name: 'GOLD', hex: '#f0a500' },
+  { name: 'VIOLET', hex: '#9c6cff' },
+];
+let stroopCorrect = null, stroopDone = false;
+
+function initStroop() {
+  stroopDone = false;
+  const difficulty = BayesianEngine.theta;
+  // High difficulty → more incongruent trials
+  const incongruent = Math.random() < (0.3 + difficulty * 0.6);
+
+  const wordColor = COLORS[Math.floor(Math.random() * COLORS.length)];
+  let displayColor = wordColor;
+  if (incongruent) {
+    const others = COLORS.filter(c => c.name !== wordColor.name);
+    displayColor = others[Math.floor(Math.random() * others.length)];
+  }
+
+  stroopCorrect = displayColor.name;
+  const word = document.getElementById('stroopWord');
+  word.textContent = wordColor.name;
+  word.style.color = displayColor.hex;
+
+  // Shuffle answer buttons
+  const shuffled = [...COLORS].sort(() => Math.random() - 0.5);
+  const container = document.getElementById('stroopButtons');
+  container.innerHTML = shuffled.map(c => `
+    <button class="stroop-btn" onclick="answerStroop('${c.name}', this)" style="color:${c.hex};border-color:rgba(${hexToRgb(c.hex)},0.3)">${c.name}</button>
+  `).join('');
+
+  trialStartTime = Date.now();
+  startTimer(10);
+}
+
+function hexToRgb(hex) {
+  const r = parseInt(hex.slice(1,3),16);
+  const g = parseInt(hex.slice(3,5),16);
+  const b = parseInt(hex.slice(5,7),16);
+  return `${r},${g},${b}`;
+}
+
+function answerStroop(answer, btn) {
+  if (stroopDone) return;
+  stroopDone = true;
+  clearInterval(timerInterval);
+  const rt = Date.now() - trialStartTime;
+  const correct = answer === stroopCorrect;
+  btn.classList.add(correct ? 'correct-flash' : 'wrong-flash');
+  const res = BayesianEngine.update(correct, rt, 'Attention');
+  addLog(BayesianEngine.trials, correct, rt, 'Stroop');
+  showFeedback(correct);
+  updateUI();
+  setTimeout(() => { if (sessionActive) initStroop(); }, 900);
+}
+
+// ========================================================
+// TASK 3: DIGIT SPAN
+// ========================================================
+let digitSequence = [], digitPhase = 'show', digitIdx = 0, digitUserSeq = [];
+
+function initDigitSpan() {
+  digitPhase = 'show'; digitIdx = 0; digitUserSeq = [];
+  document.getElementById('digitInputRow').style.display = 'none';
+  document.getElementById('digitFeedback').textContent = '';
+  document.getElementById('digitInstruction').textContent = 'MEMORIZE THE SEQUENCE';
+
+  // Span length adapts to difficulty
+  const span = Math.round(3 + BayesianEngine.theta * 5);  // 3–8 digits
+  digitSequence = Array.from({ length: span }, () => Math.floor(Math.random() * 9) + 1);
+
+  renderDigitDisplay(true);
+  showDigitsSequentially();
+}
+
+function renderDigitDisplay(showAll) {
+  const container = document.getElementById('digitDisplay');
+  container.innerHTML = digitSequence.map((d, i) => `
+    <div class="digit-cell ${showAll ? 'showing' : 'hidden'}" id="dc${i}">${d}</div>
+  `).join('');
+}
+
+function showDigitsSequentially() {
+  renderDigitDisplay(false);
+  let idx = 0;
+  const show = () => {
+    if (idx > 0) {
+      const prev = document.getElementById(`dc${idx-1}`);
+      if (prev) { prev.classList.remove('showing'); prev.style.color = 'transparent'; }
+    }
+    if (idx < digitSequence.length) {
+      const curr = document.getElementById(`dc${idx}`);
+      if (curr) { curr.classList.add('showing'); curr.style.color = ''; }
+      idx++;
+      setTimeout(show, 900);
+    } else {
+      // Done showing — user input phase
+      renderDigitDisplay(false);
+      document.getElementById('digitInstruction').textContent = 'ENTER THE SEQUENCE IN ORDER';
+      document.getElementById('digitInputRow').style.display = 'flex';
+      buildInputButtons();
+      trialStartTime = Date.now();
+      startTimer(digitSequence.length * 3);
+    }
+  };
+  setTimeout(show, 400);
+}
+
+function buildInputButtons() {
+  const nums = [1,2,3,4,5,6,7,8,9];
+  document.getElementById('digitInputRow').innerHTML = nums.map(n => `
+    <button class="digit-input-btn" onclick="digitInput(${n})">${n}</button>
+  `).join('') + `<button class="digit-input-btn" onclick="digitBackspace()" style="font-size:16px">⌫</button>`;
+}
+
+function digitInput(n) {
+  if (digitPhase !== 'input') { digitPhase = 'input'; }
+  if (digitUserSeq.length >= digitSequence.length) return;
+  digitUserSeq.push(n);
+  // Update display
+  const cells = document.querySelectorAll('.digit-cell');
+  cells.forEach((c, i) => {
+    if (i < digitUserSeq.length) {
+      c.classList.add('showing');
+      c.textContent = digitUserSeq[i];
+      c.style.color = '';
+    }
+  });
+  if (digitUserSeq.length === digitSequence.length) {
+    clearInterval(timerInterval);
+    const correct = digitUserSeq.every((v, i) => v === digitSequence[i]);
+    const rt = Date.now() - trialStartTime;
+    const fb = document.getElementById('digitFeedback');
+    fb.textContent = correct ? '✓ CORRECT' : `✗ EXPECTED: ${digitSequence.join(' · ')}`;
+    fb.style.color = correct ? 'var(--accent)' : 'var(--warn)';
+    BayesianEngine.update(correct, rt, 'Episodic Memory');
+    addLog(BayesianEngine.trials, correct, rt, 'Digit Span');
+    showFeedback(correct);
+    updateUI();
+    document.getElementById('digitInputRow').style.display = 'none';
+  }
+}
+
+function digitBackspace() {
+  if (!digitUserSeq.length) return;
+  digitUserSeq.pop();
+  const cells = document.querySelectorAll('.digit-cell');
+  cells.forEach((c, i) => {
+    if (i >= digitUserSeq.length) {
+      c.classList.remove('showing');
+      c.textContent = digitSequence[i];
+      c.style.color = 'transparent';
+    }
+  });
+}
+
+// ========================================================
+// TIMER
+// ========================================================
+function startTimer(seconds) {
+  const bar = document.getElementById('timerBar');
+  let remaining = seconds;
+  bar.style.width = '100%';
+  bar.style.background = 'var(--accent)';
+  clearInterval(timerInterval);
+  const startMs = Date.now();
+  timerInterval = setInterval(() => {
+    const elapsed = (Date.now() - startMs) / 1000;
+    const pct = Math.max(0, 1 - elapsed / seconds);
+    bar.style.width = (pct * 100) + '%';
+    bar.style.background = pct > 0.5 ? 'var(--accent)' : pct > 0.25 ? '#f0a500' : '#ff6b6b';
+    if (pct <= 0) {
+      clearInterval(timerInterval);
+      // Timeout counts as error
+      BayesianEngine.update(false, seconds * 1000, currentTask === 'trail' ? 'Executive Function' : currentTask === 'stroop' ? 'Attention' : 'Episodic Memory');
+      addLog(BayesianEngine.trials, false, 'TIMEOUT', currentTask);
+      updateUI();
+    }
+  }, 100);
+}
+
+// ========================================================
+// INIT
+// ========================================================
+updateUI();
+</script>
+</body>
+</html>

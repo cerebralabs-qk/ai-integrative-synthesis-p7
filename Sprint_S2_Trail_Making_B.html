@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CEREBRA-CogAssess · Trail-Making Test B · Sprint S2</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #0a0d12;
+    --surface: #111620;
+    --panel: #161c28;
+    --border: #1e2a3a;
+    --teal: #00c2a8;
+    --violet: #6c63ff;
+    --warn: #ff6b6b;
+    --gold: #f0a500;
+    --text: #d4e0ee;
+    --muted: #5a7a99;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,194,168,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,194,168,0.025) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none; z-index: 0;
+  }
+
+  /* HEADER */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 28px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(10,13,18,0.95);
+    backdrop-filter: blur(10px);
+    position: sticky; top: 0; z-index: 100;
+  }
+
+  .logo { display: flex; align-items: center; gap: 10px; }
+  .logo-hex {
+    width: 32px; height: 32px;
+    background: var(--teal);
+    clip-path: polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);
+  }
+  .logo-text { font-size: 14px; font-weight: 800; letter-spacing: 0.08em; }
+  .logo-sub { font-family: 'DM Mono', monospace; font-size: 9px; color: var(--muted); letter-spacing: 0.15em; }
+
+  .sprint-badge {
+    font-family: 'DM Mono', monospace; font-size: 11px;
+    padding: 4px 12px; border: 1px solid var(--violet);
+    color: var(--violet); border-radius: 2px; letter-spacing: 0.1em;
+  }
+
+  /* MAIN LAYOUT */
+  main {
+    display: grid;
+    grid-template-columns: 300px 1fr 280px;
+    flex: 1;
+    position: relative; z-index: 1;
+  }
+
+  .panel {
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    padding: 20px; overflow-y: auto;
+    height: calc(100vh - 57px);
+  }
+  .panel:last-child { border-right: none; border-left: 1px solid var(--border); }
+
+  .panel-title {
+    font-family: 'DM Mono', monospace; font-size: 9px;
+    letter-spacing: 0.2em; color: var(--muted);
+    text-transform: uppercase; margin-bottom: 16px;
+    padding-bottom: 10px; border-bottom: 1px solid var(--border);
+  }
+
+  /* PARAM BLOCKS */
+  .param-block {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 4px; padding: 14px; margin-bottom: 10px;
+  }
+  .param-label { font-family: 'DM Mono', monospace; font-size: 9px; color: var(--muted); letter-spacing: 0.15em; margin-bottom: 6px; }
+  .param-value { font-family: 'DM Mono', monospace; font-size: 26px; font-weight: 500; color: var(--teal); line-height: 1; }
+  .param-desc { font-size: 10px; color: var(--muted); margin-top: 5px; line-height: 1.5; }
+
+  .spark-wrap { margin-top: 8px; height: 36px; }
+  .spark-wrap canvas { width: 100%; height: 100%; }
+
+  /* RISK GAUGE */
+  .gauge-bar { height: 6px; background: var(--border); border-radius: 3px; margin: 8px 0; overflow: hidden; }
+  .gauge-fill { height: 100%; border-radius: 3px; transition: width 0.8s cubic-bezier(0.4,0,0.2,1), background 0.8s; }
+
+  /* ERROR BREAKDOWN */
+  .error-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 7px 0; border-bottom: 1px solid var(--border);
+    font-family: 'DM Mono', monospace; font-size: 10px;
+  }
+  .error-row:last-child { border-bottom: none; }
+
+  /* SEQUENCE DISPLAY */
+  .sequence-display {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 4px; padding: 12px; margin-bottom: 10px;
+    font-family: 'DM Mono', monospace; font-size: 11px;
+    line-height: 1.8; color: var(--muted);
+  }
+  .seq-done { color: var(--teal); }
+  .seq-next { color: #fff; font-weight: 500; background: rgba(0,194,168,0.15); padding: 1px 4px; border-radius: 2px; }
+  .seq-pending { color: var(--border); }
+
+  /* LOG */
+  .log-entry {
+    font-family: 'DM Mono', monospace; font-size: 10px;
+    padding: 7px 0; border-bottom: 1px solid var(--border);
+    display: grid; grid-template-columns: auto 1fr auto; gap: 8px;
+    animation: slide-in 0.3s ease;
+  }
+  @keyframes slide-in { from { opacity:0; transform:translateX(-8px); } to { opacity:1; transform:translateX(0); } }
+  .log-t { color: var(--muted); }
+  .log-ok { color: var(--teal); }
+  .log-err { color: var(--warn); }
+
+  /* CENTER GAME AREA */
+  .game-area {
+    background: var(--bg); display: flex; flex-direction: column;
+    align-items: center; padding: 24px; position: relative;
+    height: calc(100vh - 57px); overflow: hidden;
+  }
+
+  .game-top {
+    width: 100%; max-width: 680px;
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 14px;
+  }
+
+  .task-title { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; }
+
+  .diff-badge {
+    font-family: 'DM Mono', monospace; font-size: 9px;
+    padding: 3px 10px; border-radius: 2px; border: 1px solid; letter-spacing: 0.1em;
+  }
+  .diff-easy { color: var(--teal); border-color: var(--teal); }
+  .diff-medium { color: var(--gold); border-color: var(--gold); }
+  .diff-hard { color: var(--warn); border-color: var(--warn); }
+
+  .timer-wrap {
+    width: 100%; max-width: 680px; height: 3px;
+    background: var(--border); border-radius: 2px; margin-bottom: 16px; overflow: hidden;
+  }
+  .timer-bar { height: 100%; border-radius: 2px; transition: width 0.1s linear, background 0.5s; }
+
+  /* CANVAS */
+  #trailCanvas {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 6px; cursor: crosshair;
+    touch-action: none; max-width: 680px; width: 100%;
+    flex: 1; max-height: 480px;
+  }
+
+  /* CONTROLS */
+  .controls {
+    width: 100%; max-width: 680px;
+    display: flex; gap: 8px; margin-top: 14px;
+  }
+  .btn {
+    flex: 1; padding: 10px; border-radius: 4px;
+    font-family: 'Syne', sans-serif; font-size: 12px;
+    font-weight: 700; letter-spacing: 0.08em; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-primary { background: var(--teal); color: #000; border: none; }
+  .btn-primary:hover { opacity: 0.85; transform: translateY(-1px); }
+  .btn-secondary { background: transparent; border: 1px solid var(--border); color: var(--muted); }
+  .btn-secondary:hover { border-color: var(--muted); color: var(--text); }
+
+  /* INSTRUCTION OVERLAY */
+  .overlay {
+    position: absolute; inset: 0; background: rgba(10,13,18,0.96);
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 20px; padding: 40px; z-index: 50;
+  }
+  .overlay-title { font-size: 26px; font-weight: 800; text-align: center; }
+  .overlay-body { font-size: 13px; color: var(--muted); line-height: 1.8; max-width: 460px; text-align: center; }
+
+  /* KEY DIFFERENCE BOX */
+  .diff-box {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 4px; padding: 16px; max-width: 460px; width: 100%;
+  }
+  .diff-box-title { font-family: 'DM Mono', monospace; font-size: 9px; color: var(--teal); letter-spacing: 0.15em; margin-bottom: 10px; }
+  .diff-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .diff-col { font-size: 11px; line-height: 1.7; }
+  .diff-col-title { font-family: 'DM Mono', monospace; font-size: 9px; color: var(--muted); margin-bottom: 4px; }
+
+  /* FEEDBACK FLASH */
+  .flash {
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%,-60%);
+    font-size: 52px; font-weight: 800; pointer-events: none;
+    animation: flash-out 0.7s ease forwards; z-index: 60;
+  }
+  @keyframes flash-out {
+    0% { opacity:1; transform:translate(-50%,-60%) scale(1.2); }
+    100% { opacity:0; transform:translate(-50%,-85%) scale(0.8); }
+  }
+
+  /* RIGHT PANEL STATS */
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+  .stat-cell {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 4px; padding: 10px; text-align: center;
+  }
+  .stat-val { font-family: 'DM Mono', monospace; font-size: 20px; color: var(--teal); }
+  .stat-lbl { font-family: 'DM Mono', monospace; font-size: 8px; color: var(--muted); letter-spacing: 0.1em; margin-top: 2px; }
+
+  .domain-row { display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; }
+  .domain-name { display: flex; justify-content: space-between; font-size: 10px; }
+  .domain-bar-bg { height: 5px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .domain-bar-fill { height: 100%; border-radius: 3px; transition: width 1s cubic-bezier(0.4,0,0.2,1); }
+
+  .engine-note {
+    font-family: 'DM Mono', monospace; font-size: 9px;
+    color: var(--muted); line-height: 1.9; margin-top: 6px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-hex"></div>
+    <div>
+      <div class="logo-text">CEREBRA</div>
+      <div class="logo-sub">CogAssess · Sprint S2 · Trail-Making B</div>
+    </div>
+  </div>
+  <div class="sprint-badge">SPRINT S2 · EXECUTIVE FUNCTION + COGNITIVE FLEXIBILITY</div>
+</header>
+
+<main>
+
+  <!-- LEFT: Bayesian Parameters -->
+  <div class="panel">
+    <div class="panel-title">// Bayesian Engine · Live</div>
+
+    <div class="param-block">
+      <div class="param-label">α — LEARNING RATE</div>
+      <div class="param-value" id="alphaVal">1.000</div>
+      <div class="param-desc">Acquisition speed. Normal α &gt; 1.5. Impaired &lt; 1.0.</div>
+      <div class="spark-wrap"><canvas id="alphaChart"></canvas></div>
+    </div>
+
+    <div class="param-block">
+      <div class="param-label">β — FORGETTING RATE</div>
+      <div class="param-value" id="betaVal">1.000</div>
+      <div class="param-desc">Decay speed. Elevated β &gt; 2.5 = dementia signal.</div>
+      <div class="spark-wrap"><canvas id="betaChart"></canvas></div>
+    </div>
+
+    <div class="param-block">
+      <div class="param-label">θ — DIFFICULTY</div>
+      <div class="param-value" id="thetaVal">0.500</div>
+      <div class="param-desc">Adaptive. Targets 75% success rate.</div>
+    </div>
+
+    <div class="param-block">
+      <div class="param-label">MCI RISK SCORE</div>
+      <div class="gauge-bar"><div class="gauge-fill" id="riskFill" style="width:10%;background:var(--teal)"></div></div>
+      <div style="display:flex;justify-content:space-between;font-family:'DM Mono',monospace;font-size:9px;color:var(--muted)">
+        <span>LOW</span><span id="riskPct">10%</span><span>HIGH</span>
+      </div>
+      <div class="param-desc" id="riskDesc" style="margin-top:6px">Baseline — insufficient data</div>
+    </div>
+
+    <div class="panel-title" style="margin-top:14px">// Trail-B Error Analysis</div>
+    <div class="param-block">
+      <div class="error-row"><span>Wrong node</span><span id="errWrong" style="color:var(--warn)">0</span></div>
+      <div class="error-row"><span>Wrong category</span><span id="errCat" style="color:var(--gold)">0</span></div>
+      <div class="error-row"><span>Correct switches</span><span id="corrSwitch" style="color:var(--teal)">0</span></div>
+      <div class="error-row"><span>Total switches</span><span id="totalSwitch">0</span></div>
+      <div style="margin-top:8px" class="param-desc">Category switches (1→A→2→B) are the primary Executive Function biomarker. Errors here elevate β more than wrong-node errors.</div>
+    </div>
+
+    <div class="panel-title" style="margin-top:14px">// Response Log</div>
+    <div id="logEntries"></div>
+  </div>
+
+  <!-- CENTER: Game -->
+  <div class="game-area" id="gameArea">
+
+    <!-- Instruction Overlay -->
+    <div class="overlay" id="overlay">
+      <div class="overlay-title">Trail-Making Test B</div>
+      <div class="overlay-body">
+        Connect the circles in alternating order:<br>
+        <strong style="color:var(--teal)">1 → A → 2 → B → 3 → C → ...</strong><br><br>
+        This tests <strong>Executive Function</strong> and <strong>Cognitive Flexibility</strong> — the ability to switch between two categories simultaneously. This switching deficit is an early dementia biomarker.
+      </div>
+      <div class="diff-box">
+        <div class="diff-box-title">TRAIL A vs TRAIL B — CLINICAL DIFFERENCE</div>
+        <div class="diff-compare">
+          <div class="diff-col">
+            <div class="diff-col-title">TRAIL A (Sprint S1)</div>
+            1 → 2 → 3 → 4...<br>
+            Single category<br>
+            Processing Speed<br>
+            Simple attention
+          </div>
+          <div class="diff-col">
+            <div class="diff-col-title" style="color:var(--violet)">TRAIL B (This task)</div>
+            1 → A → 2 → B...<br>
+            Dual category switch<br>
+            Executive Function<br>
+            Cognitive Flexibility ←
+          </div>
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="startGame()" style="max-width:220px;padding:14px">START TRAIL B</button>
+    </div>
+
+    <div class="game-top" id="gameTop" style="display:none">
+      <div class="task-title">Trail-Making Test B — Alternate Numbers & Letters</div>
+      <div class="diff-badge diff-easy" id="diffBadge">EASY</div>
+    </div>
+
+    <div class="timer-wrap" id="timerWrap" style="display:none">
+      <div class="timer-bar" id="timerBar" style="width:100%;background:var(--teal)"></div>
+    </div>
+
+    <canvas id="trailCanvas" width="680" height="460" style="display:none"></canvas>
+
+    <div class="controls" id="controls" style="display:none">
+      <button class="btn btn-secondary" onclick="resetGame()">RESET</button>
+      <button class="btn btn-primary" onclick="nextTrial()">NEXT TRIAL →</button>
+    </div>
+  </div>
+
+  <!-- RIGHT: Stats -->
+  <div class="panel">
+    <div class="panel-title">// Session Statistics</div>
+    <div class="stats-grid">
+      <div class="stat-cell"><div class="stat-val" id="statTrials">0</div><div class="stat-lbl">TRIALS</div></div>
+      <div class="stat-cell"><div class="stat-val" id="statAcc">—</div><div class="stat-lbl">ACCURACY</div></div>
+      <div class="stat-cell"><div class="stat-val" id="statRT">—</div><div class="stat-lbl">RT (ms)</div></div>
+      <div class="stat-cell"><div class="stat-val" id="statNodes">0</div><div class="stat-lbl">NODES</div></div>
+    </div>
+
+    <div class="panel-title">// Sequence Progress</div>
+    <div class="sequence-display" id="seqDisplay">Awaiting trial start...</div>
+
+    <div class="panel-title" style="margin-top:14px">// Domain Profile</div>
+    <div id="domainProfile"></div>
+
+    <div class="panel-title" style="margin-top:14px">// Engine Notes</div>
+    <div class="engine-note" id="engineNotes">
+      Awaiting session data...<br><br>
+      Trail B measures:<br>
+      · Cognitive flexibility (switching)<br>
+      · Working memory (hold sequence)<br>
+      · Executive control (inhibition)<br><br>
+      β update: category-switch errors<br>
+      weighted 1.5× vs wrong-node errors<br>
+      (executive dysfunction signal)
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ================================================================
+// CEREBRA BAYESIAN ENGINE — Sprint S2 Extension
+// Trail-Making B: Alternating Number-Letter sequence
+// New: Dual error classification → differential β update
+// ================================================================
+
+const Engine = {
+  alpha: 1.0, beta: 1.0, theta: 0.5,
+  trials: 0, correct: 0, totalRT: 0,
+  a: 1.0, b: 1.0,
+  alphaHist: [1.0], betaHist: [1.0],
+  // Trail B specific
+  switchErrors: 0, wrongNodeErrors: 0,
+  correctSwitches: 0, totalSwitches: 0,
+  domains: {
+    'Executive Function': { a:1, b:1 },
+    'Cognitive Flexibility': { a:1, b:1 },
+    'Processing Speed': { a:1, b:1 },
+    'Working Memory': { a:1, b:1 },
+  },
+
+  update(isCorrect, rt_ms, errorType = null) {
+    this.trials++;
+    this.totalRT += rt_ms;
+
+    if (isCorrect) {
+      this.correct++;
+      this.a++;
+      this.domains['Executive Function'].a++;
+      this.domains['Cognitive Flexibility'].a++;
+    } else {
+      // Differential β update: switch errors weighted heavier
+      const weight = errorType === 'switch' ? 1.5 : 1.0;
+      this.b += weight;
+      this.domains['Executive Function'].b += weight;
+      if (errorType === 'switch') {
+        this.domains['Cognitive Flexibility'].b += 2.0;
+        this.switchErrors++;
+      } else {
+        this.wrongNodeErrors++;
+      }
+    }
+
+    const successRate = this.a / (this.a + this.b);
+    this.alpha = 0.3 + successRate * 2.7;
+    const rtFactor = Math.max(0, (rt_ms - 2000) / 4000);
+    const errFactor = isCorrect ? 0 : (errorType === 'switch' ? 0.5 : 0.3);
+    this.beta = 0.5 + rtFactor + errFactor + (this.b / (this.a + this.b));
+    const delta = (successRate - 0.75) * 0.15;
+    this.theta = Math.max(0.05, Math.min(0.95, this.theta + delta));
+    this.domains['Processing Speed'].a += isCorrect ? 0.5 : 0;
+    this.domains['Working Memory'].a += isCorrect ? 0.7 : 0;
+    this.domains['Working Memory'].b += isCorrect ? 0 : 0.5;
+
+    this.alphaHist.push(+this.alpha.toFixed(3));
+    this.betaHist.push(+this.beta.toFixed(3));
+    if (this.alphaHist.length > 20) this.alphaHist.shift();
+    if (this.betaHist.length > 20) this.betaHist.shift();
+  },
+
+  getMCIRisk() {
+    if (this.trials < 2) return { score: 0.1, label: 'BASELINE — INSUFFICIENT DATA' };
+    const bN = Math.min(this.beta / 4.0, 1.0);
+    const aN = 1 - Math.min(this.alpha / 3.0, 1.0);
+    const rN = Math.min(this.totalRT / this.trials / 5000, 1.0);
+    const switchPenalty = this.totalSwitches > 0
+      ? Math.min(this.switchErrors / this.totalSwitches, 1.0) * 0.2 : 0;
+    const risk = bN * 0.40 + aN * 0.30 + rN * 0.15 + switchPenalty;
+    let label = risk < 0.25 ? 'LOW — NORMAL RANGE'
+              : risk < 0.50 ? 'MILD SIGNAL — MONITOR'
+              : risk < 0.70 ? 'MODERATE — CLINICAL REVIEW'
+              : 'ELEVATED — SPECIALIST REFERRAL';
+    return { score: risk, label };
+  },
+
+  getDomainProfile() {
+    return Object.entries(this.domains).map(([name, d]) => ({
+      name, score: d.a / (d.a + d.b)
+    }));
+  },
+
+  getDifficulty() {
+    if (this.theta < 0.35) return { label: 'EASY', cls: 'diff-easy' };
+    if (this.theta < 0.65) return { label: 'MEDIUM', cls: 'diff-medium' };
+    return { label: 'HARD', cls: 'diff-hard' };
+  },
+
+  reset() {
+    this.alpha=1; this.beta=1; this.theta=0.5;
+    this.trials=0; this.correct=0; this.totalRT=0;
+    this.a=1; this.b=1; this.alphaHist=[1]; this.betaHist=[1];
+    this.switchErrors=0; this.wrongNodeErrors=0;
+    this.correctSwitches=0; this.totalSwitches=0;
+    for (const d of Object.values(this.domains)) { d.a=1; d.b=1; }
+  }
+};
+
+// ================================================================
+// SPARKLINES
+// ================================================================
+function drawSpark(id, data, color) {
+  const c = document.getElementById(id);
+  if (!c) return;
+  const W = c.offsetWidth || 256, H = c.offsetHeight || 36;
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0,0,W,H);
+  if (data.length < 2) return;
+  const min = Math.min(...data)*0.85, max = Math.max(...data)*1.15;
+  const n = v => H - ((v-min)/(max-min+0.001))*H;
+  const step = W/(data.length-1);
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0, color+'50'); g.addColorStop(1, color+'05');
+  ctx.beginPath(); ctx.moveTo(0,n(data[0]));
+  for (let i=1;i<data.length;i++) ctx.lineTo(i*step,n(data[i]));
+  ctx.lineTo(W,H); ctx.lineTo(0,H); ctx.closePath();
+  ctx.fillStyle=g; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(0,n(data[0]));
+  for (let i=1;i<data.length;i++) ctx.lineTo(i*step,n(data[i]));
+  ctx.strokeStyle=color; ctx.lineWidth=2; ctx.stroke();
+}
+
+// ================================================================
+// UI UPDATE
+// ================================================================
+function updateUI() {
+  const e = Engine;
+  document.getElementById('alphaVal').textContent = e.alpha.toFixed(3);
+  document.getElementById('betaVal').textContent = e.beta.toFixed(3);
+  document.getElementById('thetaVal').textContent = e.theta.toFixed(3);
+  drawSpark('alphaChart', e.alphaHist, '#00c2a8');
+  drawSpark('betaChart', e.betaHist, '#ff6b6b');
+
+  const risk = e.getMCIRisk();
+  const pct = Math.round(risk.score * 100);
+  const fill = document.getElementById('riskFill');
+  fill.style.width = pct + '%';
+  fill.style.background = pct<25?'#00c2a8':pct<50?'#f0a500':'#ff6b6b';
+  document.getElementById('riskPct').textContent = pct + '%';
+  document.getElementById('riskDesc').textContent = risk.label;
+
+  document.getElementById('statTrials').textContent = e.trials;
+  document.getElementById('statAcc').textContent = e.trials ? Math.round(e.correct/e.trials*100)+'%' : '—';
+  document.getElementById('statRT').textContent = e.trials ? Math.round(e.totalRT/e.trials) : '—';
+  document.getElementById('errWrong').textContent = e.wrongNodeErrors;
+  document.getElementById('errCat').textContent = e.switchErrors;
+  document.getElementById('corrSwitch').textContent = e.correctSwitches;
+  document.getElementById('totalSwitch').textContent = e.totalSwitches;
+
+  const diff = e.getDifficulty();
+  const badge = document.getElementById('diffBadge');
+  if (badge) { badge.textContent = diff.label; badge.className = 'diff-badge ' + diff.cls; }
+
+  // Domain profile
+  const dp = e.getDomainProfile();
+  document.getElementById('domainProfile').innerHTML = dp.map(d => `
+    <div class="domain-row">
+      <div class="domain-name">
+        <span style="font-size:10px">${d.name}</span>
+        <span style="font-family:'DM Mono',monospace;font-size:10px;color:var(--muted)">${Math.round(d.score*100)}%</span>
+      </div>
+      <div class="domain-bar-bg">
+        <div class="domain-bar-fill" style="width:${d.score*100}%;background:${d.score>0.7?'#00c2a8':d.score>0.5?'#f0a500':'#ff6b6b'}"></div>
+      </div>
+    </div>
+  `).join('');
+
+  if (e.trials >= 2) {
+    document.getElementById('engineNotes').innerHTML =
+      `α=${e.alpha.toFixed(3)} — ${e.alpha>2?'Strong acquisition':'Normal/impaired'}<br>` +
+      `β=${e.beta.toFixed(3)} — ${e.beta>2.5?'⚠ Elevated decay':'Normal decay'}<br>` +
+      `Switch errors: ${e.switchErrors} (β weight: 1.5×)<br>` +
+      `Wrong-node errors: ${e.wrongNodeErrors} (β weight: 1.0×)<br><br>` +
+      `Posterior: Beta(${e.a.toFixed(0)}, ${e.b.toFixed(0)})<br>` +
+      `Mean RT: ${Math.round(e.totalRT/e.trials)}ms<br>` +
+      `Success rate: ${Math.round(e.correct/e.trials*100)}%`;
+  }
+}
+
+function addLog(n, ok, rt, errType) {
+  const c = document.getElementById('logEntries');
+  const d = document.createElement('div');
+  d.className = 'log-entry';
+  const label = ok ? `✓ ${rt}ms` : errType==='switch' ? `✗ SWITCH ERR` : `✗ WRONG NODE`;
+  d.innerHTML = `<span class="log-t">#${n}</span><span style="font-size:9px">Trail-B</span><span class="${ok?'log-ok':'log-err'}">${label}</span>`;
+  c.insertBefore(d, c.firstChild);
+  if (c.children.length > 12) c.removeChild(c.lastChild);
+}
+
+function showFlash(ok) {
+  const el = document.createElement('div');
+  el.className = 'flash';
+  el.textContent = ok ? '✓' : '✗';
+  el.style.color = ok ? 'var(--teal)' : 'var(--warn)';
+  document.getElementById('gameArea').appendChild(el);
+  setTimeout(() => el.remove(), 800);
+}
+
+// ================================================================
+// TRAIL-MAKING B ENGINE
+// ================================================================
+let nodes = [], nextIdx = 0, drawing = false;
+let path = [], errors = 0, errorType = null;
+let trialStart = 0, timerInt = null, gameActive = false;
+
+// Generate alternating sequence: 1, A, 2, B, 3, C, ...
+function makeSequence(n) {
+  // n = total nodes (must be even for clean pairs, or odd)
+  const seq = [];
+  let num = 1, letter = 0;
+  const letters = 'ABCDEFGHIJ';
+  for (let i = 0; i < n; i++) {
+    if (i % 2 === 0) seq.push({ label: String(num++), type: 'number' });
+    else seq.push({ label: letters[letter++], type: 'letter' });
+  }
+  return seq;
+}
+
+function startGame() {
+  document.getElementById('overlay').style.display = 'none';
+  document.getElementById('trailCanvas').style.display = 'block';
+  document.getElementById('gameTop').style.display = 'flex';
+  document.getElementById('timerWrap').style.display = 'block';
+  document.getElementById('controls').style.display = 'flex';
+  gameActive = true;
+  initTrial();
+}
+
+function initTrial() {
+  errors = 0; nextIdx = 0; path = []; drawing = false;
+  const canvas = document.getElementById('trailCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  // Node count adapts to difficulty: θ=0 → 6 nodes, θ=1 → 16 nodes (must be even)
+  let n = Math.round(6 + Engine.theta * 10);
+  if (n % 2 !== 0) n += 1; // keep even for clean A/B pairs
+  n = Math.min(n, 16);
+
+  const sequence = makeSequence(n);
+  nodes = [];
+
+  // Place nodes without overlap
+  for (let i = 0; i < n; i++) {
+    let pos, ok, tries = 0;
+    do {
+      ok = true;
+      pos = { x: 52 + Math.random()*(W-104), y: 44 + Math.random()*(H-88) };
+      for (const nd of nodes) {
+        if (Math.hypot(nd.x-pos.x, nd.y-pos.y) < 62) { ok=false; break; }
+      }
+      tries++;
+    } while (!ok && tries < 300);
+    nodes.push({ ...pos, ...sequence[i], idx: i, done: false });
+  }
+
+  // Update sequence display
+  updateSeqDisplay();
+  drawTrail(ctx, W, H);
+  startTimer(n * 5);
+  trialStart = Date.now();
+  document.getElementById('statNodes').textContent = n;
+
+  // Events
+  canvas.onmousedown = e => { drawing=true; hitTest(e, canvas, ctx, W, H); };
+  canvas.onmousemove = e => { if(drawing) hitTest(e, canvas, ctx, W, H); };
+  canvas.onmouseup = () => drawing=false;
+  canvas.ontouchstart = e => { e.preventDefault(); drawing=true; hitTest(e.touches[0],canvas,ctx,W,H); };
+  canvas.ontouchmove = e => { e.preventDefault(); if(drawing) hitTest(e.touches[0],canvas,ctx,W,H); };
+  canvas.ontouchend = () => drawing=false;
+}
+
+function getPos(e, canvas) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX-r.left)*(canvas.width/r.width), y: (e.clientY-r.top)*(canvas.height/r.height) };
+}
+
+function hitTest(e, canvas, ctx, W, H) {
+  const pos = getPos(e, canvas);
+  const target = nodes[nextIdx];
+  if (!target) return;
+
+  // Check if hit the correct next node
+  if (Math.hypot(target.x-pos.x, target.y-pos.y) < 24) {
+    // Correct hit
+    if (nextIdx > 0) {
+      // Check if this was a category switch
+      const prev = nodes[nextIdx-1];
+      if (prev.type !== target.type) {
+        Engine.totalSwitches++;
+        Engine.correctSwitches++;
+      }
+    }
+    path.push(target);
+    target.done = true;
+    nextIdx++;
+    updateSeqDisplay();
+    drawTrail(ctx, W, H);
+
+    if (nextIdx >= nodes.length) {
+      // COMPLETED
+      clearInterval(timerInt);
+      const rt = Date.now() - trialStart;
+      Engine.update(errors === 0, rt, null);
+      addLog(Engine.trials, errors===0, rt, null);
+      showFlash(true);
+      updateUI();
+    }
+    return;
+  }
+
+  // Check if hit a wrong node
+  const wrong = nodes.find(nd => !nd.done && nd.idx !== nextIdx && Math.hypot(nd.x-pos.x, nd.y-pos.y) < 24);
+  if (wrong) {
+    errors++;
+    // Determine error type: switch error or wrong node?
+    if (target && wrong.type !== target.type) {
+      // Hit wrong category — executive/switch error
+      Engine.totalSwitches++;
+      errorType = 'switch';
+    } else {
+      errorType = 'wrong';
+    }
+    // Flash error on wrong node
+    wrong._flash = true;
+    drawTrail(ctx, W, H);
+    setTimeout(() => { wrong._flash = false; drawTrail(ctx, W, H); }, 400);
+  }
+}
+
+function updateSeqDisplay() {
+  const el = document.getElementById('seqDisplay');
+  if (!nodes.length) { el.textContent = 'Awaiting trial...'; return; }
+  el.innerHTML = nodes.map((nd, i) => {
+    if (nd.done) return `<span class="seq-done">${nd.label}</span>`;
+    if (i === nextIdx) return `<span class="seq-next">${nd.label}</span>`;
+    return `<span class="seq-pending">${nd.label}</span>`;
+  }).join(' → ');
+}
+
+function drawTrail(ctx, W, H) {
+  ctx.clearRect(0, 0, W, H);
+
+  // Draw completed path
+  if (path.length > 1) {
+    ctx.beginPath();
+    ctx.moveTo(path[0].x, path[0].y);
+    for (let i=1; i<path.length; i++) ctx.lineTo(path[i].x, path[i].y);
+    ctx.strokeStyle = '#00c2a8'; ctx.lineWidth = 2.5;
+    ctx.setLineDash([]); ctx.stroke();
+  }
+
+  // Draw next-target indicator line (dashed)
+  if (path.length > 0 && nextIdx < nodes.length) {
+    const last = path[path.length-1];
+    const next = nodes[nextIdx];
+    ctx.beginPath();
+    ctx.moveTo(last.x, last.y);
+    ctx.lineTo(next.x, next.y);
+    ctx.strokeStyle = 'rgba(0,194,168,0.15)';
+    ctx.lineWidth = 1; ctx.setLineDash([4,4]); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  for (const nd of nodes) {
+    const isNext = nd.idx === nextIdx;
+    const isNum = nd.type === 'number';
+    const color = isNum ? '#00c2a8' : '#6c63ff'; // teal for numbers, violet for letters
+
+    // Flash error
+    if (nd._flash) {
+      ctx.beginPath(); ctx.arc(nd.x, nd.y, 28, 0, Math.PI*2);
+      ctx.fillStyle = 'rgba(255,107,107,0.25)'; ctx.fill();
+    }
+
+    // Node shape: circle for numbers, rounded square for letters
+    if (isNum) {
+      ctx.beginPath(); ctx.arc(nd.x, nd.y, 20, 0, Math.PI*2);
+    } else {
+      const s = 18;
+      ctx.beginPath(); ctx.roundRect(nd.x-s, nd.y-s, s*2, s*2, 6);
+    }
+
+    if (nd.done) {
+      ctx.fillStyle = isNum ? 'rgba(0,194,168,0.12)' : 'rgba(108,99,255,0.12)';
+      ctx.strokeStyle = color;
+    } else if (isNext) {
+      ctx.fillStyle = isNum ? 'rgba(0,194,168,0.28)' : 'rgba(108,99,255,0.28)';
+      ctx.strokeStyle = color;
+    } else {
+      ctx.fillStyle = '#161c28';
+      ctx.strokeStyle = '#2a3a4a';
+    }
+    ctx.lineWidth = nd.done ? 1.5 : isNext ? 2.5 : 1.5;
+    ctx.fill(); ctx.stroke();
+
+    // Pulse ring on next node
+    if (isNext) {
+      ctx.beginPath(); ctx.arc(nd.x, nd.y, 28, 0, Math.PI*2);
+      ctx.strokeStyle = `${color}40`; ctx.lineWidth=1; ctx.stroke();
+    }
+
+    // Label
+    ctx.fillStyle = nd.done ? color : isNext ? '#ffffff' : '#3a5a7a';
+    ctx.font = `${isNext?'bold ':''} 13px "DM Mono", monospace`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(nd.label, nd.x, nd.y);
+
+    // Type indicator dot (tiny)
+    if (!nd.done && !isNext) {
+      ctx.beginPath(); ctx.arc(nd.x + 14, nd.y - 14, 3, 0, Math.PI*2);
+      ctx.fillStyle = isNum ? '#00c2a830' : '#6c63ff30';
+      ctx.fill();
+    }
+  }
+}
+
+function startTimer(seconds) {
+  const bar = document.getElementById('timerBar');
+  clearInterval(timerInt);
+  bar.style.width = '100%';
+  const startMs = Date.now();
+  timerInt = setInterval(() => {
+    const pct = Math.max(0, 1-(Date.now()-startMs)/1000/seconds);
+    bar.style.width = (pct*100)+'%';
+    bar.style.background = pct>0.5?'var(--teal)':pct>0.25?'#f0a500':'#ff6b6b';
+    if (pct<=0) {
+      clearInterval(timerInt);
+      Engine.update(false, seconds*1000, 'wrong');
+      addLog(Engine.trials, false, 'TIMEOUT', 'wrong');
+      showFlash(false);
+      updateUI();
+    }
+  }, 100);
+}
+
+function nextTrial() { if (gameActive) initTrial(); }
+
+function resetGame() {
+  Engine.reset();
+  gameActive = false;
+  clearInterval(timerInt);
+  document.getElementById('logEntries').innerHTML = '';
+  document.getElementById('overlay').style.display = 'flex';
+  document.getElementById('trailCanvas').style.display = 'none';
+  document.getElementById('gameTop').style.display = 'none';
+  document.getElementById('timerWrap').style.display = 'none';
+  document.getElementById('controls').style.display = 'none';
+  updateUI();
+}
+
+// ── INIT ──────────────────────────────────────────────────────────
+updateUI();
+</script>
+</body>
+</html>
